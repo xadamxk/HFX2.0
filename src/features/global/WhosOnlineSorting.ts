@@ -16,7 +16,11 @@ const FAILED_FETCH_RETRY_DELAY = 60 * 60 * 1000;
 
 type GroupItem = { el: Element; hasStar: boolean };
 
+// Key for members rendered as a bare link with no group styling (e.g. HF News)
+const UNSTYLED_GROUP_KEY = "no-class";
+
 const KNOWN_GROUPS = {
+  [UNSTYLED_GROUP_KEY]: "HF News",
   group38: "Closed",
   group24: "Bots",
   group7: "Banned",
@@ -228,9 +232,9 @@ class WhosOnlineSorting extends Feature {
           const key = (() => {
             if (el.tagName === "A") {
               const childSpan = el.querySelector("span") as HTMLElement | null;
-              return (childSpan && childSpan.className) || "no-class";
+              return (childSpan && childSpan.className) || UNSTYLED_GROUP_KEY;
             }
-            return (el as HTMLElement).className || "no-class";
+            return (el as HTMLElement).className || UNSTYLED_GROUP_KEY;
           })();
 
           if (!membersByGroup[key]) {

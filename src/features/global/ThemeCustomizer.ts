@@ -20,9 +20,113 @@ enum THEMES {
   YELLOW = "yellow",
 }
 
+type PresetTheme = Exclude<THEMES, THEMES.DEFAULT | THEMES.CUSTOM>;
+
+interface ThemeStyle {
+  primaryColor: string;
+  primaryLightColor: string;
+  /** Mosaic image tiled behind the page when Change Site Background is on */
+  mosaic: string;
+}
+
+// Each mosaic needs its own literal Util.getURL call: manifest.test.ts reads
+// them to check web_accessible_resources. Mosaics without an HFMC original are
+// generated with scripts/tint-mosaic.js from mosaic_magenta.png.
+const PRESET_THEMES: Record<PresetTheme, ThemeStyle> = {
+  [THEMES.MOBILE_BLUE]: {
+    primaryColor: "#2f3b5d",
+    primaryLightColor: "#526CB1",
+    mosaic: Util.getURL("/assets/mosaics/mosaic_mobile_blue.png"),
+  },
+  [THEMES.CYAN]: {
+    primaryColor: "#2f525d",
+    primaryLightColor: "#529cb1",
+    mosaic: Util.getURL("/assets/mosaics/mosaic_cyan.png"),
+  },
+  [THEMES.GRAY]: {
+    primaryColor: "#807e7e",
+    primaryLightColor: "#beb7b7",
+    mosaic: Util.getURL("/assets/mosaics/mosaic_gray.png"),
+  },
+  [THEMES.MAGENTA]: {
+    primaryColor: "#5d2f52",
+    primaryLightColor: "#ca5c8d",
+    mosaic: Util.getURL("/assets/mosaics/mosaic_magenta.png"),
+  },
+  [THEMES.ORANGE]: {
+    primaryColor: "#bd5002",
+    primaryLightColor: "#ff8837",
+    mosaic: Util.getURL("/assets/mosaics/mosaic_orange.png"),
+  },
+  [THEMES.ORANGE_DARK]: {
+    primaryColor: "#80522f",
+    primaryLightColor: "#ca8a5c",
+    mosaic: Util.getURL("/assets/mosaics/mosaic_orange_dark.png"),
+  },
+  [THEMES.PINK]: {
+    primaryColor: "#bd4aa7",
+    primaryLightColor: "#e09ed4",
+    mosaic: Util.getURL("/assets/mosaics/mosaic_pink.png"),
+  },
+  [THEMES.PINK_DARK]: {
+    primaryColor: "#5d2f47",
+    primaryLightColor: "#b15285",
+    mosaic: Util.getURL("/assets/mosaics/mosaic_pink_dark.png"),
+  },
+  [THEMES.X_BLUE]: {
+    primaryColor: "#1da1f2",
+    primaryLightColor: "#8bd2fb",
+    mosaic: Util.getURL("/assets/mosaics/mosaic_x_blue.png"),
+  },
+  [THEMES.YELLOW]: {
+    primaryColor: "#cab41b",
+    primaryLightColor: "#f0de6c",
+    mosaic: Util.getURL("/assets/mosaics/mosaic_yellow.png"),
+  },
+};
+
+/** White-peaked mosaic, multiplied with the Custom theme's color at runtime */
+const NEUTRAL_MOSAIC = Util.getURL("/assets/mosaics/mosaic_neutral.png");
+/** Page color behind the mosaic, as in HFMC */
+const MOSAIC_BASE_COLOR = "#0e0e0e";
+/** Brightest channel of a tinted mosaic's brightest tile (see tint-mosaic.js) */
+const MOSAIC_PEAK = 72;
+
+/** Scales a hex color so its strongest channel equals peak, keeping its hue. */
+export const scaleColorToPeak = (hex: string, peak: number) => {
+  const value = hex.replace(/^#/, "");
+  const rgb = [0, 2, 4].map((i) => parseInt(value.slice(i, i + 2), 16));
+  if (value.length !== 6 || rgb.some(Number.isNaN)) return MOSAIC_BASE_COLOR;
+  const max = Math.max(...rgb);
+  if (max === 0) return "#000000";
+  return (
+    "#" +
+    rgb
+      .map((channel) =>
+        Math.round((channel * peak) / max)
+          .toString(16)
+          .padStart(2, "0")
+      )
+      .join("")
+  );
+};
+
+/**
+ * HF draws its page background on body::before (a full-page image at half
+ * opacity); older themes used body itself. Both are covered.
+ */
+const mosaicBackgroundCss = (mosaic: string, color: string, blend: boolean) => `
+  body, body::before {
+    background: ${color} url("${mosaic}") repeat fixed !important;
+    ${blend ? "background-blend-mode: multiply !important;" : ""}
+  }
+  body::before { opacity: 1 !important; }
+  `;
+
 class ThemeCustomizer extends Feature {
   constructor() {
     super({
+      id: "ThemeCustomizer",
       section: Global,
       name: "Theme Customizer",
       enabled: false,
@@ -68,6 +172,13 @@ class ThemeCustomizer extends Feature {
             "The primary color to use for the Custom theme (Requires Theme to be set to Custom).",
           default: "#2f3b5d",
         }),
+        new Checkbox({
+          id: "changeSiteBackground",
+          label: "Change Site Background",
+          description:
+            "Replace the site background with a mosaic matching the selected Theme (no effect with the Default theme).",
+          default: false,
+        }),
       ],
     });
   }
@@ -104,63 +215,24 @@ class ThemeCustomizer extends Feature {
     let primaryLightColor = "";
     let css = "";
 
-    switch (theme) {
-      case THEMES.DEFAULT:
-        return;
-      case THEMES.CUSTOM: {
-        primaryColor = settings.customPrimaryColor;
-        primaryLightColor = settings.customPrimaryColor;
-        break;
+    if (theme === THEMES.DEFAULT) {
+      return;
+    } else if (theme === THEMES.CUSTOM) {
+      primaryColor = settings.customPrimaryColor;
+      primaryLightColor = settings.customPrimaryColor;
+      if (settings.changeSiteBackground) {
+        css += mosaicBackgroundCss(
+          NEUTRAL_MOSAIC,
+          scaleColorToPeak(primaryColor, MOSAIC_PEAK),
+          true
+        );
       }
-      case THEMES.MOBILE_BLUE: {
-        primaryColor = "#2f3b5d";
-        primaryLightColor = "#526CB1";
-        break;
-      }
-      case THEMES.CYAN: {
-        primaryColor = "#2f525d";
-        primaryLightColor = "#529cb1";
-        break;
-      }
-      case THEMES.GRAY: {
-        primaryColor = "#807e7e";
-        primaryLightColor = "#beb7b7";
-        break;
-      }
-      case THEMES.MAGENTA: {
-        primaryColor = "#5d2f52";
-        primaryLightColor = "#ca5c8d";
-        break;
-      }
-      case THEMES.ORANGE: {
-        primaryColor = "#bd5002";
-        primaryLightColor = "#ff8837";
-        break;
-      }
-      case THEMES.ORANGE_DARK: {
-        primaryColor = "#80522f";
-        primaryLightColor = "#ca8a5c";
-        break;
-      }
-      case THEMES.PINK: {
-        primaryColor = "#bd4aa7";
-        primaryLightColor = "#e09ed4";
-        break;
-      }
-      case THEMES.PINK_DARK: {
-        primaryColor = "#5d2f47";
-        primaryLightColor = "#b15285";
-        break;
-      }
-      case THEMES.X_BLUE: {
-        primaryColor = "#1da1f2";
-        primaryLightColor = "#8bd2fb";
-        break;
-      }
-      case THEMES.YELLOW: {
-        primaryColor = "#cab41b";
-        primaryLightColor = "#f0de6c";
-        break;
+    } else if (theme in PRESET_THEMES) {
+      const preset = PRESET_THEMES[theme as PresetTheme];
+      primaryColor = preset.primaryColor;
+      primaryLightColor = preset.primaryLightColor;
+      if (settings.changeSiteBackground) {
+        css += mosaicBackgroundCss(preset.mosaic, MOSAIC_BASE_COLOR, false);
       }
     }
     if (primaryColor && primaryLightColor) {

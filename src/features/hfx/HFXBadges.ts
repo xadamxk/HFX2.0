@@ -1,16 +1,20 @@
 import { Feature } from "../../core/Feature";
-import { Logger } from "../../core/Logger";
+import { getPosts } from "../../core/Posts";
+import { getOrFetch } from "../../core/Remote";
 import { Util } from "../../core/Util";
 import HFX from "../../sections/HFX";
 
 enum HFXBadgesStorageKeys {
   BADGE_MAP = "badgeMap",
-  LAST_FETCH_TIME = "lastFetchTime",
 }
+
+/** Badge lists keyed by badge name, as published in badges.json. */
+type BadgeList = { [badgeName: string]: any };
 
 class HFXBadges extends Feature {
   constructor() {
     super({
+      id: "HFXBadges",
       section: HFX,
       name: "HFX Badges",
       enabled: true,
@@ -20,113 +24,51 @@ class HFXBadges extends Feature {
       storageItems: [
         {
           id: HFXBadgesStorageKeys.BADGE_MAP,
-          description: "Map of badges to display",
+          description: "Badges to display and when they were fetched",
+          // { value: BadgeList, fetchedAt } once fetched (see getOrFetch)
           defaultValue: {},
-        },
-        {
-          id: HFXBadgesStorageKeys.LAST_FETCH_TIME,
-          description: "Last time the badges were fetched",
-          defaultValue: 0,
         },
       ],
     });
   }
-  fetchDelay: number = Util.isDevelopment() ? 0 : 15; // Delay (minutes) between new alert fetches
+  fetchDelay: number = Util.isDevelopment() ? 0 : 15; // Delay (minutes) between new badge fetches
   now = Date.now();
   fetchLocation =
     "https://raw.githubusercontent.com/xadamxk/HFX2.0/develop/badges.json?nc=" +
     this.now;
 
-  run(settings: any) {
-    const STORAGE_KEYS = {
-      BADGE_MAP: `storage_${HFXBadgesStorageKeys.BADGE_MAP}`,
-      LAST_FETCH_TIME: `storage_${HFXBadgesStorageKeys.LAST_FETCH_TIME}`,
-    };
-    const badgeMap = settings[STORAGE_KEYS.BADGE_MAP];
-    const lastFetchTime = settings[STORAGE_KEYS.LAST_FETCH_TIME];
-    const timePassed =
-      settings[STORAGE_KEYS.LAST_FETCH_TIME] !== undefined
-        ? Math.floor(
-            (new Date().getTime() - lastFetchTime) /
-              (this.fetchDelay * 60 * 1000)
-          )
-        : this.fetchDelay;
-
-    if (timePassed < this.fetchDelay) {
-      Logger.debug(
-        `Badges: ${timePassed} - needs ${this.fetchDelay} minutes. Skipping.`
+  async run() {
+    // Caches from older versions ({ badges }) have no fetchedAt, so they
+    // refetch. If a refetch fails, the last badges fetched are shown.
+    let badges: BadgeList;
+    try {
+      badges = await getOrFetch(
+        this,
+        HFXBadgesStorageKeys.BADGE_MAP,
+        this.fetchDelay * 60_000,
+        () => this.fetchBadges(),
+        this.settingsService
       );
-
-      if (badgeMap !== undefined) {
-        this.appendBadges(badgeMap);
-      }
-    } else {
-      fetch(this.fetchLocation)
-        .then((response) => {
-          if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-          }
-          return response.json();
-        })
-        .then((fetchedBadges) => {
-          const newLastFetchTime = new Date().getTime();
-          const newBadgeMap = {
-            badges: fetchedBadges,
-          };
-
-          if (
-            badgeMap.badges !== undefined ||
-            badgeMap?.badges?.hidden !== false
-          ) {
-            fetchedBadges.hidden = false;
-            newBadgeMap.badges = fetchedBadges;
-            this.appendBadges(fetchedBadges);
-          }
-
-          this.settingsService.setStorageItem(
-            this,
-            HFXBadgesStorageKeys.BADGE_MAP,
-            newBadgeMap
-          );
-          this.settingsService.setStorageItem(
-            this,
-            HFXBadgesStorageKeys.LAST_FETCH_TIME,
-            newLastFetchTime
-          );
-        })
-        .catch((err) => {
-          console.log(err);
-          Logger.error("Failed to fetch badge data.");
-        });
+    } catch (err) {
+      this.logger.error("Failed to fetch badge data.", err);
+      return;
     }
+    this.appendBadges(badges);
   }
 
-  private appendBadges(badges: any) {
-    // Copy badge object to prevent issues with settings above
-    // Remove hidden property since it isn't needed here
-    const badgeList = Object.assign({}, badges);
-    delete badgeList["hidden"];
+  private async fetchBadges(): Promise<BadgeList> {
+    const response = await fetch(this.fetchLocation);
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    return (await response.json()) as BadgeList;
+  }
 
-    // Loop posts
-    const posts = document.querySelectorAll(".post");
-    posts.forEach((post, postIndex) => {
-      // Get uid
-      const userLinkEl = post.querySelector(
-        ".author_information > strong > .largetext > a"
-      ) as HTMLAnchorElement | null;
-      const userLink = userLinkEl?.getAttribute("href") ?? null;
-      const uidStr = userLink
-        ? userLink.split("?action=profile&uid=")[1]
-        : null;
-      let uid = 0;
-      if (!uidStr) {
-        return;
-      }
-
-      // Parse uid as number
-      try {
-        uid = parseInt(uidStr, 10);
-      } catch (error) {
+  private appendBadges(badgeList: BadgeList) {
+    // Badges show on thread pages; elsewhere there are no posts
+    const posts = getPosts({ optional: true });
+    posts.forEach(({ el: post, authorUid: uid }, postIndex) => {
+      if (!uid) {
         return;
       }
 

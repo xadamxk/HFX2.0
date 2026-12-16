@@ -2,7 +2,7 @@
     "manifest_version": 3,
     "name": "HF Xtension",
     "short_name": "HFX",
-    "version": "3.2.1",
+    "version": "3.4.1",
     "description": "Enhance your HF Experience!",
     "incognito": "spanning",
     "author": "xadamxk",
@@ -42,19 +42,32 @@
     "permissions": [
         "storage"
     ],
-    "host_permissions": [
-        "https://hackforums.net/*"
-    ],
     "web_accessible_resources": [
         {
             "resources": [
-                "assets/*",
-                "assets/*/*",
-                "assets/*/*/*"
+                "assets/dismiss_notice.png",
+                "assets/badges/trophy_codemonkey.png",
+                "assets/badges/trophy_contributer.png",
+                "assets/badges/trophy_donator.png",
+                "assets/badges/trophy_hfx_white.png",
+                "assets/badges/trophy_supporter.png",
+                "assets/badges/trophy_tester.png",
+                "assets/mosaics/mosaic_cyan.png",
+                "assets/mosaics/mosaic_gray.png",
+                "assets/mosaics/mosaic_magenta.png",
+                "assets/mosaics/mosaic_mobile_blue.png",
+                "assets/mosaics/mosaic_neutral.png",
+                "assets/mosaics/mosaic_orange.png",
+                "assets/mosaics/mosaic_orange_dark.png",
+                "assets/mosaics/mosaic_pink.png",
+                "assets/mosaics/mosaic_pink_dark.png",
+                "assets/mosaics/mosaic_x_blue.png",
+                "assets/mosaics/mosaic_yellow.png"
             ],
             "matches": [
                 "https://hackforums.net/*"
-            ]
+            ],
+            "use_dynamic_url": true
         }
     ],
     "browser_specific_settings": {

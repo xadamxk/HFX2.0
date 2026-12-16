@@ -12,10 +12,12 @@ import HFXBadges from "./features/hfx/HFXBadges";
 import HackGame from "./features/games/HackGame";
 import HideAwardRows from "./features/threads/HideAwardRows";
 import HideClosedThreads from "./features/forumdisplay/HideClosedThreads";
+import HideHeaderBanners from "./features/global/HideHeaderBanners";
 import InteractivePostStats from "./features/threads/InteractivePostStats";
 import JoindateOnPosts from "./features/threads/JoindateOnPosts";
 import MessageTimestamps from "./features/convo/MessageTimestamps";
 import PMFromPost from "./features/threads/PMFromPost";
+import PopularityPresets from "./features/popularity/PopularityPresets";
 import PostAuthorIndicators from "./features/threads/PostAuthorIndicators";
 import PostsOnThread from "./features/threads/PostsOnThread";
 import QuickUnsubscribe from "./features/threads/QuickUnsubscribe";
@@ -28,6 +30,7 @@ import ThemeCustomizer from "./features/global/ThemeCustomizer";
 import ThreadMentions from "./features/threads/ThreadMentions";
 import ThreadPrefixLinks from "./features/forumdisplay/ThreadPrefixLinks";
 import TrackingLinks from "./features/privatemessages/TrackingLinks";
+import UserNotes from "./features/threads/UserNotes";
 import WhosOnlineSorting from "./features/global/WhosOnlineSorting";
 
 export default {
@@ -45,10 +48,12 @@ export default {
   HackGame: HackGame,
   HideAwardRows: HideAwardRows,
   HideClosedThreads: HideClosedThreads,
+  HideHeaderBanners: HideHeaderBanners,
   InteractivePostStats: InteractivePostStats,
   JoindateOnPosts: JoindateOnPosts,
   MessageTimestamps: MessageTimestamps,
   PMFromPost: PMFromPost,
+  PopularityPresets: PopularityPresets,
   PostAuthorIndicators: PostAuthorIndicators,
   PostsOnThread: PostsOnThread,
   QuickUnsubscribe: QuickUnsubscribe,
@@ -61,5 +66,6 @@ export default {
   ThreadMentions: ThreadMentions,
   ThreadPrefixLinks: ThreadPrefixLinks,
   TrackingLinks: TrackingLinks,
+  UserNotes: UserNotes,
   WhosOnlineSorting: WhosOnlineSorting
 };

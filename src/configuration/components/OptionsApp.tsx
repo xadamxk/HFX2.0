@@ -1,7 +1,16 @@
-import React, { useState, useEffect } from "react";
+import React, {
+  useState,
+  useEffect,
+  useRef,
+  useMemo,
+  useCallback,
+} from "react";
 import { OptionsData } from "../OptionsData";
-import { Section } from "../../core/Section";
+import { sectionIcons } from "../sectionIcons";
 import { Feature } from "../../core/Feature";
+import { SettingsService } from "../../core/SettingsService";
+import { StorageService } from "../../core/StorageService";
+import { Logger } from "../../core/Logger";
 import { SectionComponent } from "./SectionComponent";
 import {
   ChevronDoubleLeftIcon,
@@ -13,16 +22,56 @@ interface OptionsAppProps {
   title?: string;
 }
 
+// Shared so memoized sections don't see a new style object every render
+const VISIBLE_SECTION_STYLE: React.CSSProperties = { display: "block" };
+const HIDDEN_SECTION_STYLE: React.CSSProperties = { display: "none" };
+
 const OptionsAppContent: React.FC<OptionsAppProps> = ({
   title = "HFX Settings",
 }) => {
   const [activeSection, setActiveSection] = useState<string>("HFX");
   const [settings, setSettings] = useState<Record<string, any>>({});
+  // Same data as `settings`, but updated synchronously, for writes made while
+  // the page is closing (before React re-renders)
+  const latestSettingsRef = useRef<Record<string, any>>({});
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const { isPopup } = usePopup();
 
-  const sections = OptionsData.getSections();
+  // Created lazily; StorageService reaches for chrome.storage on construction
+  const settingsServiceRef = useRef<SettingsService | null>(null);
+
+  // Sections and features are fixed for the life of the page, so these are
+  // computed once instead of on every settings change
+  const sections = useMemo(() => OptionsData.getSections(), []);
+  const featuresWithStorage = useMemo(
+    () =>
+      Object.values(OptionsData.getFeatures())
+        .filter((feature) => (feature.storageItems?.length ?? 0) > 0)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    []
+  );
+  const featuresBySection = useMemo(() => {
+    const result: Record<string, Feature[]> = {};
+    for (const [sectionName, section] of Object.entries(sections)) {
+      result[sectionName] = OptionsData.getFeaturesForSection(section);
+    }
+    return result;
+  }, [sections]);
+  const sortedSections = useMemo(
+    () =>
+      Object.entries(sections).sort((a, b) => {
+        const [aName] = a;
+        const [bName] = b;
+        const aIsHfx = aName.toLowerCase() === "hfx";
+        const bIsHfx = bName.toLowerCase() === "hfx";
+        // HFX should be the first section
+        if (aIsHfx && !bIsHfx) return -1;
+        if (bIsHfx && !aIsHfx) return 1;
+        return aName.localeCompare(bName);
+      }),
+    [sections]
+  );
   // const features = OptionsData.getFeatures();
 
   // Initialize active section to first section
@@ -40,78 +89,167 @@ const OptionsAppContent: React.FC<OptionsAppProps> = ({
     }
   }, [isPopup]);
 
-  // Load settings from Chrome storage
+  // Load settings from Chrome storage, and keep them current as other
+  // contexts (content scripts, other tabs, sync) write to it
   useEffect(() => {
-    if (typeof chrome !== "undefined" && chrome.storage) {
-      chrome.storage.local.get(null, (items: Record<string, any>) => {
-        setSettings(items);
-        setIsLoading(false);
-      });
-    } else {
+    const settingsService = getSettingsService();
+    if (!settingsService) {
       // Fallback for non-Chrome environments (like testing)
       setIsLoading(false);
+      return;
     }
+
+    // Keys changed before the initial read resolved; their values in state
+    // are newer than that read's snapshot
+    let changedWhileLoading: Set<string> | null = new Set();
+
+    const handleStorageChanged = (
+      changes: { [key: string]: chrome.storage.StorageChange },
+      areaName: string
+    ) => {
+      if (areaName !== "local") return;
+      Object.keys(changes).forEach((key) => changedWhileLoading?.add(key));
+      for (const key of Object.keys(changes)) {
+        if (changes[key].newValue === undefined) {
+          delete latestSettingsRef.current[key];
+        } else {
+          latestSettingsRef.current[key] = changes[key].newValue;
+        }
+      }
+      setSettings((previousSettings) => {
+        const nextSettings = { ...previousSettings };
+        for (const key of Object.keys(changes)) {
+          if (changes[key].newValue === undefined) {
+            delete nextSettings[key];
+          } else {
+            nextSettings[key] = changes[key].newValue;
+          }
+        }
+        return nextSettings;
+      });
+    };
+
+    chrome.storage.onChanged.addListener(handleStorageChanged);
+    settingsService
+      .getAll()
+      .then((items) => {
+        const changedKeys = changedWhileLoading;
+        changedWhileLoading = null;
+        const latestSettings = { ...items };
+        changedKeys?.forEach((key) => {
+          if (key in latestSettingsRef.current) {
+            latestSettings[key] = latestSettingsRef.current[key];
+          } else {
+            delete latestSettings[key];
+          }
+        });
+        latestSettingsRef.current = latestSettings;
+        setSettings((previousSettings) => {
+          const nextSettings = { ...items };
+          changedKeys?.forEach((key) => {
+            if (key in previousSettings) {
+              nextSettings[key] = previousSettings[key];
+            } else {
+              delete nextSettings[key];
+            }
+          });
+          return nextSettings;
+        });
+      })
+      .catch((error) => {
+        Logger.error("Failed to load settings:", error);
+      })
+      .finally(() => setIsLoading(false));
+
+    return () => chrome.storage.onChanged.removeListener(handleStorageChanged);
   }, []);
 
   const handleSectionClick = (sectionName: string) => {
     setActiveSection(sectionName);
   };
 
-  const handleFeatureToggle = (featureName: string, enabled: boolean) => {
-    // Update the nested structure that features expect
-    const newSettings = {
-      ...settings,
-      [featureName]: {
-        ...settings[featureName],
-        enabled: enabled,
-      },
-    };
-    setSettings(newSettings);
-
-    // Save to Chrome storage in the format features expect
-    if (typeof chrome !== "undefined" && chrome.storage) {
-      const featureSettings = {
-        ...settings[featureName],
-        enabled: enabled,
-      };
-
-      chrome.storage.local.set({
-        [featureName]: featureSettings,
-      });
+  // Handlers below are stable across renders so memoized sections and
+  // features only re-render when their own settings change
+  const getSettingsService = useCallback((): SettingsService | null => {
+    if (typeof chrome === "undefined" || !chrome.storage) {
+      return null;
     }
-  };
-
-  const handleConfigurableChange = (
-    featureName: string,
-    configName: string,
-    value: any
-  ) => {
-    // Update the nested structure that features expect
-    const newSettings = {
-      ...settings,
-      [featureName]: {
-        ...settings[featureName],
-        [configName]: value,
-      },
-    };
-    setSettings(newSettings);
-
-    // Save to Chrome storage in the format features expect
-    if (typeof chrome !== "undefined" && chrome.storage) {
-      const featureSettings = {
-        ...settings[featureName],
-        [configName]: value,
-      };
-
-      chrome.storage.local.set({
-        [featureName]: featureSettings,
-      });
+    if (!settingsServiceRef.current) {
+      settingsServiceRef.current = new SettingsService(
+        StorageService.getInstance()
+      );
     }
-  };
+    return settingsServiceRef.current;
+  }, []);
 
-  const getFeaturesForSection = (section: Section): Feature[] => {
-    return OptionsData.getFeaturesForSection(section);
-  };
+  /**
+   * Apply a change to one feature's settings. The changed field is merged into
+   * this page's copy of the stored settings, which the onChanged listener keeps
+   * current, so writes from other contexts aren't overwritten with a stale
+   * snapshot.
+   *
+   * The merged object is written directly rather than with a fresh
+   * read-then-write: debounced inputs flush their last edit when the popup
+   * closes (on blur, then pagehide), and the page is gone before a read
+   * returns, so only a write handed to the browser right away survives.
+   */
+  const updateFeatureSetting = useCallback(
+    (featureName: string, field: string, value: any) => {
+      const nextFeatureSettings = {
+        ...latestSettingsRef.current[featureName],
+        [field]: value,
+      };
+      latestSettingsRef.current[featureName] = nextFeatureSettings;
+      setSettings((previousSettings) => ({
+        ...previousSettings,
+        [featureName]: {
+          ...previousSettings[featureName],
+          [field]: value,
+        },
+      }));
+
+      getSettingsService()
+        ?.writeFeatureSettingsNow(featureName, nextFeatureSettings)
+        .catch((error) => {
+          Logger.error(`Failed to save ${featureName}.${field}:`, error);
+        });
+    },
+    [getSettingsService]
+  );
+
+  const handleFeatureToggle = useCallback(
+    (featureName: string, enabled: boolean) => {
+      updateFeatureSetting(featureName, "enabled", enabled);
+    },
+    [updateFeatureSetting]
+  );
+
+  const handleConfigurableChange = useCallback(
+    (featureName: string, configName: string, value: any) => {
+      updateFeatureSetting(featureName, configName, value);
+    },
+    [updateFeatureSetting]
+  );
+
+  const handleStorageReset = useCallback(
+    async (feature: Feature) => {
+      const settingsService = getSettingsService();
+      if (!settingsService) return;
+
+      // Settings state picks up the reset through the storage change listener
+      await settingsService.resetStorageItems(feature).catch((error) => {
+        Logger.error(`Failed to reset ${feature.class} cached data:`, error);
+      });
+    },
+    [getSettingsService]
+  );
+
+  const handleStorageResetAll = useCallback(async () => {
+    const settingsService = getSettingsService();
+    if (!settingsService) return;
+
+    await settingsService.resetAllStorageItems(featuresWithStorage);
+  }, [getSettingsService, featuresWithStorage]);
 
   // Show loading state while settings are being loaded
   if (isLoading) {
@@ -129,17 +267,6 @@ const OptionsAppContent: React.FC<OptionsAppProps> = ({
     );
   }
 
-  const sortedSections = Object.entries(sections).sort((a, b) => {
-    const [aName, aSection] = a;
-    const [bName, bSection] = b;
-    const aIsHfx = aName.toLowerCase() === "hfx";
-    const bIsHfx = bName.toLowerCase() === "hfx";
-    // HFX should be the first section
-    if (aIsHfx && !bIsHfx) return -1;
-    if (bIsHfx && !aIsHfx) return 1;
-    return aName.localeCompare(bName);
-  });
-
   return (
     <div className="options-container">
       <header className="options-header">
@@ -152,6 +279,7 @@ const OptionsAppContent: React.FC<OptionsAppProps> = ({
             {sortedSections.map(([sectionName, section]) => {
               // const sectionFeatures = getFeaturesForSection(section);
               const isActive = sectionName === activeSection;
+              const SectionIcon = sectionIcons[section.class];
 
               return (
                 <li
@@ -168,8 +296,8 @@ const OptionsAppContent: React.FC<OptionsAppProps> = ({
                     title={isSidebarCollapsed ? section.name : undefined}
                   >
                     <span className="ActionListItem-visual ActionListItem-visual--leading">
-                      {section.icon ? (
-                        <section.icon className="section-icon" />
+                      {SectionIcon ? (
+                        <SectionIcon className="section-icon" />
                       ) : (
                         <span className="section-initial">
                           {section.name.charAt(0)}
@@ -204,18 +332,20 @@ const OptionsAppContent: React.FC<OptionsAppProps> = ({
           }}
         >
           {Object.entries(sections).map(([sectionName, section]) => {
-            const sectionFeatures = getFeaturesForSection(section);
             const isActive = sectionName === activeSection;
 
             return (
               <SectionComponent
                 key={sectionName}
                 section={section}
-                features={sectionFeatures}
+                features={featuresBySection[sectionName]}
                 settings={settings}
                 onFeatureToggle={handleFeatureToggle}
                 onConfigurableChange={handleConfigurableChange}
-                style={{ display: isActive ? "block" : "none" }}
+                onStorageReset={handleStorageReset}
+                featuresWithStorage={featuresWithStorage}
+                onStorageResetAll={handleStorageResetAll}
+                style={isActive ? VISIBLE_SECTION_STYLE : HIDDEN_SECTION_STYLE}
               />
             );
           })}

@@ -1,8 +1,7 @@
-import { sync } from "globby";
+import { sync } from "./glob";
 import Mustache from "mustache";
 import { writer } from "./CRLFWriter";
 import { prompt } from "./prompt";
-import { generate as generateSections } from "./Sections";
 
 // TODO: Allow this.name to have spaces (but trim them from other name uses)
 const template = `import { Section } from "../core/Section";
@@ -38,7 +37,7 @@ const questions = [
   },
   {
     question:
-      "Section paths [ex. '/settings'] (required, comma-separated, allows regex)?",
+      "Section paths [ex. '/settings.php', '/member.php?action=profile', '/' for all] (required, comma-separated)?",
     parser: (answer: string) => answer.split(",").join('", "'),
     validation: {
       validator: (answer: string) => answer.length !== 0,
@@ -72,6 +71,5 @@ export function generate() {
     });
 
     writer(`./src/sections/${name}.ts`, section);
-    generateSections();
   });
 }

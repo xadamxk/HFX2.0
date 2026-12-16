@@ -1,6 +1,8 @@
 import { Feature } from "./Feature";
 import { Logger } from "./Logger";
 import SelectorManager from "./SelectorManager";
+import { SettingsService } from "./SettingsService";
+import { StorageService } from "./StorageService";
 
 export interface LoadedFeature {
   feature: string;
@@ -20,39 +22,38 @@ export class FeatureManager {
 
   private featureLoadingResults: LoadedFeature[] = [];
 
-  public async loadFeatures(features: Feature[]): Promise<void> {
-    // Load features sequentially to maintain proper logging group nesting
-    // TODO: Make this parallel, requires refactoring how logger is passed down to keep logs grouped
-    Logger.time(this.LOAD_FEATURES_TIMER_LABEL);
-    for (const feature of features) {
-      const now = new Date();
-      try {
-        Logger.groupCollapsed(`Feature: ${feature.class}`);
-        const featureStarted = await feature.start();
-        this.featureLoadingResults.push({
-          feature: feature.name,
-          loaded: true,
-          running: featureStarted,
-          duration_ms: new Date().getTime() - now.getTime(),
-          error: undefined,
-        });
-        Logger.groupEnd();
-      } catch (error) {
-        Logger.error(`Error loading feature: ${error.message}`);
-        this.featureLoadingResults.push({
-          feature: feature.name,
-          loaded: false,
-          running: false,
-          duration_ms: new Date().getTime() - now.getTime(),
-          error: error?.message || "Unknown error",
-          context: error?.stack || "Unknown error stack",
-        });
-        Logger.groupEnd();
-      }
-    }
-    Logger.timeEnd(this.LOAD_FEATURES_TIMER_LABEL);
+  private settingsService = new SettingsService(StorageService.getInstance());
 
-    // After loading all features, consult SelectorManager to decide if toast should be shown
+  public async loadFeatures(features: Feature[]): Promise<void> {
+    const loadStart = performance.now();
+
+    // Buffer each feature's logs so parallel loading doesn't interleave them
+    features.forEach((feature) => feature.logger.startBuffering());
+
+    // One read and at most one write for every feature's settings
+    let settings: { [featureClass: string]: { [key: string]: any } } = {};
+    try {
+      settings = await this.settingsService.initializeFeatureSettings(features);
+    } catch (error: any) {
+      Logger.error("Failed to initialize feature settings:", error);
+    }
+
+    this.featureLoadingResults = await Promise.all(
+      features.map((feature) =>
+        this.loadFeature(feature, settings[feature.class])
+      )
+    );
+    const loadDuration = performance.now() - loadStart;
+
+    // Print buffered logs as one group per feature, in a stable order
+    features.forEach((feature) =>
+      feature.logger.flush(`Feature: ${feature.class}`)
+    );
+    Logger.log(
+      `${this.LOAD_FEATURES_TIMER_LABEL}: ${loadDuration.toFixed(1)} ms`
+    );
+
+    // Summarize this page's selector misses and save them in one write
     const selectorManager = SelectorManager.getInstance();
     const selectorErrors = selectorManager.getErrors();
     if (selectorErrors.length) {
@@ -69,9 +70,54 @@ export class FeatureManager {
       Logger.groupEnd();
     }
 
-    if (await selectorManager.shouldShowToast()) {
-      // TODO: Do we want error feedback on HF or not? Selectors rarely break.
+    await selectorManager.persistErrors();
+  }
+
+  /**
+   * Start a single feature with its initialized settings.
+   * duration_ms covers the feature's synchronous start/run work, not the time
+   * spent waiting on storage or on other features loading in parallel.
+   * An async run() isn't awaited; if it rejects before the summary is printed,
+   * the error shows up there too.
+   */
+  private async loadFeature(
+    feature: Feature,
+    settings: { [key: string]: any } | undefined
+  ): Promise<LoadedFeature> {
+    let runStart: number | undefined;
+    try {
+      if (!settings) {
+        throw new Error("Settings could not be loaded");
+      }
+      runStart = performance.now();
+      const result: LoadedFeature = {
+        feature: feature.name,
+        loaded: true,
+        running: false,
+        duration_ms: 0,
+        error: undefined,
+      };
+      result.running = feature.start(settings, (error) => {
+        result.error = error?.message || "Unknown error";
+        result.context = error?.stack || "Unknown error stack";
+      });
+      result.duration_ms = this.elapsedSince(runStart);
+      return result;
+    } catch (error: any) {
+      feature.logger.error(`Error loading feature: ${error?.message}`);
+      return {
+        feature: feature.name,
+        loaded: false,
+        running: false,
+        duration_ms: runStart === undefined ? 0 : this.elapsedSince(runStart),
+        error: error?.message || "Unknown error",
+        context: error?.stack || "Unknown error stack",
+      };
     }
+  }
+
+  private elapsedSince(start: number): number {
+    return Math.round((performance.now() - start) * 100) / 100;
   }
 
   /**

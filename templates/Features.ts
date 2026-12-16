@@ -1,4 +1,4 @@
-import { sync } from "globby";
+import { sync } from "./glob";
 import Mustache from "mustache";
 import { writer } from "./CRLFWriter";
 
@@ -16,7 +16,10 @@ export default {
 Mustache.parse(template);
 
 export function generate() {
-  const features = sync("./src/features/**/*.ts")
+  // Features sit directly in a section folder; deeper folders hold their helpers
+  const features = sync("./src/features/*/*.ts")
+    // Tests live next to features but aren't features
+    .filter((feature) => !feature.endsWith(".test.ts"))
     .map((feature) => {
       const featureParts = feature.split("/");
       const name = featureParts && featureParts.pop()?.split(".ts").shift();

@@ -1,15 +1,26 @@
 import { Checkbox } from "../../configuration/configurables/Checkbox";
 import { Feature } from "../../core/Feature";
-import { Logger } from "../../core/Logger";
+import { appendChildren, el, ElChild } from "../../core/Dom";
+import { fetchSharedDocument, SHOWGROUPS_URL } from "../../core/Remote";
 import Global from "../../sections/Global";
 
 enum STORAGE_KEYS {
   GROUP_MAP = "groupMap",
+  NEXT_FETCH = "groupMapNextFetch",
 }
+
+// Refresh the group map daily so new groups don't stay "Unknown"
+const GROUP_MAP_TTL = 24 * 60 * 60 * 1000;
+// After a failed or empty fetch, wait before trying showgroups.php again
+const FAILED_FETCH_RETRY_DELAY = 60 * 60 * 1000;
 
 type GroupItem = { el: Element; hasStar: boolean };
 
+// Key for members rendered as a bare link with no group styling (e.g. HF News)
+const UNSTYLED_GROUP_KEY = "no-class";
+
 const KNOWN_GROUPS = {
+  [UNSTYLED_GROUP_KEY]: "HF News",
   group38: "Closed",
   group24: "Bots",
   group7: "Banned",
@@ -24,6 +35,7 @@ const KNOWN_GROUPS = {
 class WhosOnlineSorting extends Feature {
   constructor() {
     super({
+      id: "WhosOnlineSorting",
       section: Global,
       name: "Whos Online Sorting",
       enabled: true,
@@ -43,64 +55,113 @@ class WhosOnlineSorting extends Feature {
           description: "",
           defaultValue: {},
         },
+        {
+          id: STORAGE_KEYS.NEXT_FETCH,
+          description: "",
+          defaultValue: 0,
+        },
       ],
     });
   }
 
   async run(settings: any) {
-    const boardStats = document.getElementById("boardstats_e");
+    // Who's Online only exists on the index, but this feature runs everywhere
+    const boardStats = this.querySelector<HTMLElement>(
+      "#boardstats_e",
+      document,
+      true
+    );
     if (!boardStats) return;
 
     const labelByGroup: boolean = settings.labelByGroup;
 
-    const targetCell = boardStats.querySelector(
-      "td.trow1 > span.smalltext"
-    ) as HTMLElement | null;
+    const targetCell = this.querySelector<HTMLElement>(
+      "td.trow1 > span.smalltext",
+      boardStats
+    );
     if (!targetCell) return;
 
-    const { groupOrder, membersByGroup, summaryHtml } =
-      this.sortOnlineMembers(boardStats);
-    if (groupOrder.length === 0) return;
+    const members = this.collectOnlineMembers(targetCell);
+    if (!members) return;
+    const { groupOrder, membersByGroup, summaryNodes } = members;
 
-    const sortedGroupOrder = this.sortGroupOrder(groupOrder);
+    // Resolve the group map before touching the DOM, so a failed fetch leaves HF's list as-is
+    const groupMap = await this.resolveGroupMap(settings);
+    if (!groupMap) return;
 
-    const groupMap = settings[`storage_${STORAGE_KEYS.GROUP_MAP}`] as Record<
-      string,
-      string
-    >;
+    this.appendSortedMembers(
+      this.sortGroupOrder(groupOrder),
+      membersByGroup,
+      { ...groupMap, ...KNOWN_GROUPS },
+      targetCell,
+      labelByGroup,
+      summaryNodes
+    );
+  }
 
-    if (!groupMap || Object.keys(groupMap).length === 0) {
-      Logger.debug("No group map or unknown group found, fetching...");
-      const newGroupMap = await this.fetchGroupMap();
-      this.appendSortedMembers(
-        sortedGroupOrder,
-        membersByGroup,
-        { ...newGroupMap, ...KNOWN_GROUPS },
-        targetCell,
-        labelByGroup,
-        summaryHtml
+  /**
+   * Use the stored group map while it's fresh, otherwise refetch it. Falls back to
+   * the stored map if the refetch fails; null when there's no map at all.
+   */
+  private async resolveGroupMap(
+    settings: any
+  ): Promise<Record<string, string> | null> {
+    const storedMap = settings[`storage_${STORAGE_KEYS.GROUP_MAP}`] as
+      | Record<string, string>
+      | undefined;
+    const hasStoredMap = !!storedMap && Object.keys(storedMap).length > 0;
+    const nextFetch =
+      Number(settings[`storage_${STORAGE_KEYS.NEXT_FETCH}`]) || 0;
+
+    // Not due yet: either the map is fresh, or a recent fetch failed and we're waiting to retry
+    if (Date.now() < nextFetch) {
+      this.logger.debug(
+        hasStoredMap
+          ? "Group map found, appending sorted members..."
+          : "Group map fetch failed recently, skipping sort."
       );
-    } else {
-      Logger.debug("Group map found, appending sorted members...");
-      this.appendSortedMembers(
-        sortedGroupOrder,
-        membersByGroup,
-        { ...groupMap, ...KNOWN_GROUPS },
-        targetCell,
-        labelByGroup,
-        summaryHtml
+      return hasStoredMap ? storedMap : null;
+    }
+
+    this.logger.debug("Group map missing or stale, fetching...");
+    const fetchedMap = await this.fetchGroupMap();
+    if (fetchedMap) {
+      await this.saveStorageItem(STORAGE_KEYS.GROUP_MAP, fetchedMap);
+      await this.saveStorageItem(
+        STORAGE_KEYS.NEXT_FETCH,
+        Date.now() + GROUP_MAP_TTL
       );
+      return fetchedMap;
+    }
+
+    await this.saveStorageItem(
+      STORAGE_KEYS.NEXT_FETCH,
+      Date.now() + FAILED_FETCH_RETRY_DELAY
+    );
+    return hasStoredMap ? storedMap : null;
+  }
+
+  private async saveStorageItem(id: STORAGE_KEYS, value: unknown) {
+    try {
+      await this.settingsService.setStorageItem(this, id, value);
+    } catch (error) {
+      this.logger.debug(`Failed to save ${id}: ${error}`);
     }
   }
 
-  private async fetchGroupMap(): Promise<Record<string, string>> {
-    const response = await fetch("https://hackforums.net/showgroups.php", {
-      credentials: "include",
-    });
-    const html = await response.text();
-
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(html, "text/html");
+  /**
+   * Fetch class -> group name pairs from showgroups.php.
+   * Returns null on a network/HTTP error or when no groups were found (e.g. logged out).
+   */
+  private async fetchGroupMap(): Promise<Record<string, string> | null> {
+    let doc: Document;
+    try {
+      // Shared with GroupManagement, so a page running both fetches it once
+      doc = await fetchSharedDocument(SHOWGROUPS_URL);
+    } catch (error) {
+      this.logger.debug(`Group map fetch failed: ${error}`);
+      return null;
+    }
 
     const map: Record<string, string> = {};
     const containers = doc.querySelectorAll(".groupName");
@@ -115,46 +176,35 @@ class WhosOnlineSorting extends Feature {
       map[className] = groupName;
     });
 
-    try {
-      await this.settingsService.setStorageItem(
-        this,
-        STORAGE_KEYS.GROUP_MAP,
-        map
-      );
-    } catch {}
-
-    return map;
+    return Object.keys(map).length > 0 ? map : null;
   }
 
-  private sortOnlineMembers(boardStats: HTMLElement): {
+  /**
+   * Group the online members in the cell by usergroup. Read-only: the DOM is only
+   * changed later by appendSortedMembers. Returns null when there's nothing to sort.
+   */
+  private collectOnlineMembers(targetCell: HTMLElement): {
     groupOrder: string[];
     membersByGroup: Record<string, GroupItem[]>;
-    summaryHtml: string;
-  } {
-    const rows = boardStats.querySelectorAll("tr");
-    if (!rows || rows.length < 2) return;
-
-    const targetCell = rows[1].querySelector("td.trow1 > span.smalltext");
-    if (!targetCell) return;
-
-    const br = targetCell.querySelector("br");
-    if (!br) return;
+    summaryNodes: Node[];
+  } | null {
+    // No member list after the summary (e.g. nobody online)
+    const br = this.querySelector("br", targetCell, true);
+    if (!br) return null;
 
     // Collect nodes after the first <br>
     const allChildNodes = Array.from(targetCell.childNodes);
     const brIndex = allChildNodes.indexOf(br);
-    if (brIndex === -1) return;
+    if (brIndex === -1) return null;
 
     // Capture the summary (everything before the first <br>)
-    let summaryHtml = "";
-    for (let k = 0; k < brIndex; k++) {
-      const node = allChildNodes[k];
-      if (node.nodeType === Node.TEXT_NODE) {
-        summaryHtml += node.textContent || "";
-      } else if (node.nodeType === Node.ELEMENT_NODE) {
-        summaryHtml += (node as HTMLElement).outerHTML;
-      }
-    }
+    const summaryNodes = allChildNodes
+      .slice(0, brIndex)
+      .filter(
+        (node) =>
+          node.nodeType === Node.TEXT_NODE ||
+          node.nodeType === Node.ELEMENT_NODE
+      );
 
     // Build grouped items while preserving star markers following a name
 
@@ -182,9 +232,9 @@ class WhosOnlineSorting extends Feature {
           const key = (() => {
             if (el.tagName === "A") {
               const childSpan = el.querySelector("span") as HTMLElement | null;
-              return (childSpan && childSpan.className) || "no-class";
+              return (childSpan && childSpan.className) || UNSTYLED_GROUP_KEY;
             }
-            return (el as HTMLElement).className || "no-class";
+            return (el as HTMLElement).className || UNSTYLED_GROUP_KEY;
           })();
 
           if (!membersByGroup[key]) {
@@ -201,14 +251,9 @@ class WhosOnlineSorting extends Feature {
     }
 
     // If nothing to group, exit
-    if (groupOrder.length === 0) return;
+    if (groupOrder.length === 0) return null;
 
-    // Remove everything after <br>
-    while (br.nextSibling) {
-      targetCell.removeChild(br.nextSibling);
-    }
-
-    return { groupOrder, membersByGroup, summaryHtml };
+    return { groupOrder, membersByGroup, summaryNodes };
   }
 
   private sortGroupOrder(groupOrder: string[]): string[] {
@@ -263,38 +308,43 @@ class WhosOnlineSorting extends Feature {
     groupMap: Record<string, string>,
     targetCell: HTMLElement,
     labelByGroup: boolean,
-    summaryHtml: string
+    summaryNodes: Node[]
   ) {
+    // Member elements are moved (not re-serialized) so HF's markup is never re-parsed
+    const memberList = (items: GroupItem[]) => {
+      const nodes: ElChild[] = [];
+      items.forEach((item, index) => {
+        if (index > 0) nodes.push(", ");
+        nodes.push(item.el, item.hasStar && "*");
+      });
+      return nodes;
+    };
+
+    const content: ElChild[] = [];
     if (labelByGroup) {
-      let html = "";
       groupOrder.forEach((key, groupIndex) => {
         const groupName = groupMap[key] || "Unknown";
-        html += `<div class='whosonline-sorting-group'><span style='color:#fff;font-weight:bold;'>${groupName}</span> (${membersByGroup[key].length}): `;
-        membersByGroup[key].forEach((item, memberIndex) => {
-          html += (item.el as HTMLElement).outerHTML;
-          html += item.hasStar ? "*" : "";
-          if (memberIndex !== membersByGroup[key].length - 1) {
-            html += ", ";
-          }
-        });
-        html += "</div>";
-        if (groupIndex !== groupOrder.length - 1) {
-          html += "<br>";
-        }
+        if (groupIndex > 0) content.push(el("br"));
+        content.push(
+          el("div", { class: "whosonline-sorting-group" }, [
+            el("span", { style: "color:#fff;font-weight:bold;" }, groupName),
+            ` (${membersByGroup[key].length}): `,
+            ...memberList(membersByGroup[key]),
+          ])
+        );
       });
-      targetCell.innerHTML = `${summaryHtml}<br>${html}`;
     } else {
-      // Build sorted HTML and replace entire contents of span.smalltext
+      // Flatten sorted members into a single comma-separated list
       const items: GroupItem[] = [];
       for (const key of groupOrder) {
         for (const item of membersByGroup[key]) items.push(item);
       }
-      const htmlParts = items.map((item) => {
-        const html = (item.el as HTMLElement).outerHTML;
-        return item.hasStar ? `${html}*` : html;
-      });
-      targetCell.innerHTML = `${summaryHtml}<br>${htmlParts.join(", ")}`;
+      content.push(...memberList(items));
     }
+
+    // Replace entire contents of span.smalltext
+    targetCell.replaceChildren(...summaryNodes);
+    appendChildren(targetCell, [el("br"), ...content]);
   }
 }
 

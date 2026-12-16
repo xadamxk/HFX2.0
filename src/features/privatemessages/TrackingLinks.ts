@@ -1,9 +1,11 @@
 import { Feature } from "../../core/Feature";
+import { el } from "../../core/Dom";
 import PrivateMessages from "../../sections/PrivateMessages";
 
 class TrackingLinks extends Feature {
   constructor() {
     super({
+      id: "TrackingLinks",
       section: PrivateMessages,
       name: "Tracking Links",
       enabled: true,
@@ -44,7 +46,7 @@ class TrackingLinks extends Feature {
     return hasMessageTracking;
   }
 
-  private addTrackingLinksToTableBody(table: Element) {
+  private addTrackingLinksToTableBody(table: Element | null) {
     if (!table) return;
     table.querySelectorAll("tr").forEach((row) => {
       const checkbox = row.querySelector(".checkbox");
@@ -58,8 +60,15 @@ class TrackingLinks extends Feature {
       const cell = row.querySelectorAll("td")[1];
       if (!cell) return;
 
-      const text = cell.textContent || "";
-      cell.innerHTML = `<a href="https://hackforums.net/private.php?action=read&pmid=${pmid}">${text}</a>`;
+      cell.replaceChildren(
+        el(
+          "a",
+          {
+            href: `https://hackforums.net/private.php?action=read&pmid=${pmid}`,
+          },
+          cell.textContent || ""
+        )
+      );
     });
   }
 }

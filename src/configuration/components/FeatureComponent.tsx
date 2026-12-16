@@ -1,33 +1,50 @@
-import React from "react";
+import React, { useState } from "react";
 import { Feature } from "../../core/Feature";
 import { Section } from "../../core/Section";
 import { ConfigurableFactory } from "./ConfigurableFactory";
+import { featurePanels } from "./featurePanels";
 import { usePopup } from "./contexts/PopupContext";
-import { RocketLaunchIcon } from "@heroicons/react/24/outline";
+import { RocketLaunchIcon, TrashIcon } from "@heroicons/react/24/outline";
 
 interface FeatureComponentProps {
   feature: Feature;
   section: Section;
-  settings?: any;
+  /** This feature's own settings, so other features' changes don't re-render it */
+  featureSettings?: any;
   onFeatureToggle?: (featureName: string, enabled: boolean) => void;
   onConfigurableChange?: (
     featureName: string,
     configName: string,
     value: any
   ) => void;
+  onStorageReset?: (feature: Feature) => void;
 }
 
-export const FeatureComponent: React.FC<FeatureComponentProps> = ({
+const FeatureComponentBase: React.FC<FeatureComponentProps> = ({
   feature,
   section,
-  settings,
+  featureSettings,
   onFeatureToggle,
   onConfigurableChange,
+  onStorageReset,
 }) => {
   const featureId = `feature-${feature.class}`;
   // Get the feature-specific enabled state from settings
-  const isEnabled = settings?.[feature.class]?.enabled ?? feature.enabled;
+  const isEnabled = featureSettings?.enabled ?? feature.enabled;
   const { isPopup } = usePopup();
+  const [isConfirmingReset, setIsConfirmingReset] = useState(false);
+
+  const hasConfigurables = (feature.configurables?.length ?? 0) > 0;
+  const storageItems = feature.storageItems ?? [];
+  const hasStorageItems = storageItems.length > 0;
+  const FeaturePanel = featurePanels[feature.class];
+  // Storage item descriptions are optional, so identify them by id
+  const storageItemIds = storageItems.map((storageItem) => storageItem.id);
+
+  const handleStorageReset = () => {
+    setIsConfirmingReset(false);
+    onStorageReset?.(feature);
+  };
 
   const handleFeatureToggle = (e: React.ChangeEvent<HTMLInputElement>) => {
     const enabled = e.target.checked;
@@ -85,25 +102,68 @@ export const FeatureComponent: React.FC<FeatureComponentProps> = ({
       </div>
 
       {/* Show configurables with smooth collapse/expand animation */}
-      {feature.configurables && feature.configurables.length > 0 && (
+      {(hasConfigurables || hasStorageItems || FeaturePanel) && (
         <div
           className={`feature-configurables ${
             isEnabled ? "expanded" : "collapsed"
           }`}
           id={`config-${featureId}`}
         >
-          {feature.configurables.map((configurable: any) => (
+          {feature.configurables?.map((configurable: any) => (
             <ConfigurableFactory
               key={configurable.id}
               configurable={configurable}
               feature={feature}
               section={section}
-              settings={settings}
+              featureSettings={featureSettings}
               onChange={onConfigurableChange}
             />
           ))}
+
+          {FeaturePanel && isEnabled && <FeaturePanel />}
+
+          {hasStorageItems && (
+            <div className="feature-storage-reset">
+              {isConfirmingReset ? (
+                <div className="storage-reset-confirm">
+                  <span className="storage-reset-prompt">Clear cached data?</span>
+                  <button
+                    type="button"
+                    className="storage-reset-btn storage-reset-btn--confirm"
+                    onClick={handleStorageReset}
+                  >
+                    Confirm
+                  </button>
+                  <button
+                    type="button"
+                    className="storage-reset-btn"
+                    onClick={() => setIsConfirmingReset(false)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="storage-reset-btn"
+                  title={`Resets to defaults: ${storageItemIds.join(", ")}`}
+                  onClick={() => setIsConfirmingReset(true)}
+                >
+                  <TrashIcon className="storage-reset-icon" />
+                  Clear cached data
+                </button>
+              )}
+              <p className="configurable-description">
+                Resets this feature&apos;s stored data ({storageItemIds.join(", ")}) to
+                its defaults. Reload any open HF tabs for it to take effect.
+              </p>
+            </div>
+          )}
         </div>
       )}
     </div>
   );
 };
+
+// Only re-renders when this feature's settings (or a handler) change
+export const FeatureComponent = React.memo(FeatureComponentBase);

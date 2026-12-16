@@ -1,6 +1,7 @@
 import { Checkbox } from "../../configuration/configurables/Checkbox";
 import { Dropdown } from "../../configuration/configurables/Dropdown";
 import { Feature } from "../../core/Feature";
+import { getPosts } from "../../core/Posts";
 import Global from "../../sections/Global";
 
 enum THEMES {
@@ -20,6 +21,7 @@ interface AssetGroup {
 class GroupAssetCustomizer extends Feature {
   constructor() {
     super({
+      id: "GroupAssetCustomizer",
       section: Global,
       name: "Group Asset Customizer",
       enabled: true,
@@ -112,7 +114,7 @@ class GroupAssetCustomizer extends Feature {
       // Resize all current userbars to 136x42
       // Default group images are in images/groupimages/
       // Custom group images are in images/groupimages/custom/
-      const existingUserbars = document.querySelectorAll(
+      const existingUserbars = document.querySelectorAll<HTMLImageElement>(
         'img[src^="images/groupimages/"]'
       );
       existingUserbars.forEach((img: HTMLImageElement) => {
@@ -121,7 +123,7 @@ class GroupAssetCustomizer extends Feature {
       });
     }
 
-    if (revertCustomStars) {
+    if (revertCustomStars || revertCustomGroupStyles) {
       this.checkPosts(revertCustomStars, revertCustomGroupStyles);
     }
 
@@ -166,7 +168,9 @@ class GroupAssetCustomizer extends Feature {
 
   private replaceUserbar(userbarGroup: AssetGroup) {
     Object.entries(this.currentUserbars).forEach(([group, image]) => {
-      const currentImages = document.querySelectorAll(`img[src*="${image}"]`);
+      const currentImages = document.querySelectorAll<HTMLImageElement>(
+        `img[src*="${image}"]`
+      );
       currentImages.forEach((img: HTMLImageElement) => {
         if (group in userbarGroup) {
           img.src = userbarGroup[group as keyof AssetGroup];
@@ -185,8 +189,8 @@ class GroupAssetCustomizer extends Feature {
     const currentUrl = window.location.pathname;
     if (currentUrl.includes("/showthread.php")) {
       // Replace stars
-      const posts = this.querySelectorAll(".post");
-      posts.forEach((post) => {
+      const posts = getPosts({ featureName: this.name });
+      posts.forEach(({ el: post }) => {
         const authorInfo = post.querySelector(".author_information");
         const userSpan = authorInfo?.querySelector(
           "strong > span.largetext > a > span"
@@ -204,7 +208,7 @@ class GroupAssetCustomizer extends Feature {
               }
             });
           }
-          if (revertCustomGroupStyles) {
+          if (revertCustomGroupStyles && userSpan) {
             userSpan.setAttribute(
               "style",
               `color: #fff !important; 

@@ -6,6 +6,7 @@ import Threads from "../../sections/Threads";
 class SmartQuote extends Feature {
   constructor() {
     super({
+      id: "SmartQuote",
       section: Threads,
       name: "Smart Quote",
       enabled: false,
@@ -41,9 +42,8 @@ class SmartQuote extends Feature {
   }
 
   run(settings: any) {
-    const currentUserName = this.querySelector(
-      ".welcome > strong > a"
-    ).textContent;
+    // Logged-out visitors have no username to look for in quote headers
+    const currentUserName = Util.getCurrentUser()?.username ?? "";
 
     // Remove the ::after element (underline) from the cite element
     Util.addCssToPage(`
@@ -89,7 +89,15 @@ class SmartQuote extends Feature {
       //   });
       // }
 
-      const isMentioned = citeElement?.textContent?.includes(currentUserName);
+      // Quotes without a header have nothing else to style
+      if (!citeElement) {
+        return;
+      }
+
+      // An empty username would match every quote, so only check when known
+      const isMentioned =
+        currentUserName !== "" &&
+        (citeElement.textContent ?? "").includes(currentUserName);
       if (isMentioned) {
         citeElement.style.background = quoteMentionColor;
       } else {
@@ -105,6 +113,9 @@ class SmartQuote extends Feature {
 
       // Color the quote header timestamp color
       const quoteHeaderTimestamp = citeElement.querySelector("span");
+      if (!quoteHeaderTimestamp) {
+        return;
+      }
       quoteHeaderTimestamp.style.color = quoteTextColor;
 
       const quoteHeaderTimestampText =

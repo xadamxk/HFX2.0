@@ -27,12 +27,12 @@ export const PARTICLE_SCALE: Record<PARTICLE_AMOUNTS, number> = {
 
 type Settings = Record<string, any>;
 
-/** The chosen particle amount, falling back to medium when unset or unknown. */
+/** The chosen particle amount, falling back to light (the default) when unset or unknown. */
 export function particleAmount(settings: Settings): PARTICLE_AMOUNTS {
   const value = settings[SEASONAL_SETTINGS.PARTICLE_AMOUNT];
   return Object.values(PARTICLE_AMOUNTS).includes(value)
     ? (value as PARTICLE_AMOUNTS)
-    : PARTICLE_AMOUNTS.MEDIUM;
+    : PARTICLE_AMOUNTS.LIGHT;
 }
 
 /** Whether an on/off setting is on. Unset means on, as both default to on. */

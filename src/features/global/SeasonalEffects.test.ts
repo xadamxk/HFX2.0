@@ -15,6 +15,8 @@ import { LANTERN_PALETTE } from "../../seasonal/lunarnewyear/Lanterns";
 import { SPARKLES_ID } from "../../seasonal/lunarnewyear/GoldSparkles";
 import { SHAMROCK_PALETTE } from "../../seasonal/stpatricks/ShamrockLights";
 import { CLOVERS_ID } from "../../seasonal/stpatricks/Clovers";
+import { SPOOKY_ID } from "../../seasonal/halloween/BatsAndGhosts";
+import { COBWEB_CLASS } from "../../seasonal/halloween/Cobwebs";
 import { STRAND_CLASS } from "../../seasonal/christmas/ChristmasLights";
 import { SNOW_ID } from "../../seasonal/christmas/Snow";
 import { PILE_CLASS, stopSnowPiles } from "../../seasonal/christmas/SnowPiles";
@@ -82,6 +84,19 @@ describe("SeasonalEffects", () => {
     expect(document.querySelector(`td.thead > .${PILE_CLASS}`)).not.toBeNull();
   });
 
+  it("defaults the particle amount to Light, also when unset", () => {
+    const amount = SeasonalEffects.configurables!.find(
+      (configurable) => configurable.id === SEASONAL_SETTINGS.PARTICLE_AMOUNT
+    )!;
+    expect(amount.default).toBe(PARTICLE_AMOUNTS.LIGHT);
+
+    jest.useFakeTimers().setSystemTime(new Date(2026, 11, 20));
+    SeasonalEffects.run({ enabled: true });
+    expect(document.getElementById(SNOW_ID)!.getAttribute("data-amount")).toBe(
+      PARTICLE_AMOUNTS.LIGHT
+    );
+  });
+
   it("offers the Holiday, particles, particle amount and thread lights settings only", () => {
     const ids = SeasonalEffects.configurables?.map(
       (configurable) => configurable.id
@@ -101,6 +116,7 @@ describe("SeasonalEffects", () => {
       ["Lunar New Year", new Date(2027, 1, 6), SPARKLES_ID],
       ["Valentine's Day", new Date(2027, 1, 13), HEARTS_ID],
       ["St. Patrick's Day", new Date(2027, 2, 17), CLOVERS_ID],
+      ["Halloween", new Date(2027, 9, 30), SPOOKY_ID],
     ];
 
     it.each([
@@ -189,6 +205,22 @@ describe("SeasonalEffects", () => {
 
       expect(strandCount()).toBe(1);
       expect(hasSnow()).toBe(true);
+    });
+
+    it("keeps Halloween cobwebs with particles and lights off", () => {
+      jest.useFakeTimers().setSystemTime(new Date(2027, 9, 30));
+      document.body.innerHTML = `<div id="content"><table><tr><td class="thead">Site News</td></tr></table></div>`;
+
+      SeasonalEffects.run(
+        settings({
+          [SEASONAL_SETTINGS.DRIFTING_PARTICLES]: false,
+          [SEASONAL_SETTINGS.HOLIDAY_LIGHTS]: false,
+        })
+      );
+
+      expect(document.getElementById(SPOOKY_ID)).toBeNull();
+      expect(strandCount()).toBe(0);
+      expect(document.querySelectorAll(`.${COBWEB_CLASS}`)).toHaveLength(2);
     });
 
     it("keeps Christmas snow piles even with particles off", () => {

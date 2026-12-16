@@ -39,7 +39,7 @@ describe("applySnow", () => {
     expect(document.querySelectorAll(`#${SNOW_STYLE_ID}`)).toHaveLength(1);
   });
 
-  it("scales the flake count with the particle amount, falling back to medium", () => {
+  it("scales the flake count with the particle amount, falling back to light", () => {
     const countFor = (density: unknown) => {
       document.body.innerHTML = "";
       applySnow(settings({ [SEASONAL_SETTINGS.PARTICLE_AMOUNT]: density }));
@@ -51,9 +51,9 @@ describe("applySnow", () => {
     const heavy = countFor(PARTICLE_AMOUNTS.HEAVY);
     expect(light).toBeLessThan(medium);
     expect(medium).toBeLessThan(heavy);
-    expect(countFor("unknown")).toBe(medium);
+    expect(countFor("unknown")).toBe(light);
     expect(document.getElementById(SNOW_ID)!.getAttribute("data-amount")).toBe(
-      PARTICLE_AMOUNTS.MEDIUM
+      PARTICLE_AMOUNTS.LIGHT
     );
   });
 

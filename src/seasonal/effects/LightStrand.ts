@@ -52,7 +52,17 @@ export interface BulbDetail {
 
 /** A circle as a path, so several can be combined into one bulb shape. */
 export function circlePath(cx: number, cy: number, r: number): string {
-  return `M${cx - r} ${cy} a${r} ${r} 0 1 0 ${r * 2} 0 a${r} ${r} 0 1 0 ${-r * 2} 0 Z`;
+  return ellipsePath(cx, cy, r, r);
+}
+
+/** An ellipse as a path, so several can be combined into one bulb shape. */
+export function ellipsePath(
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number
+): string {
+  return `M${cx - rx} ${cy} a${rx} ${ry} 0 1 0 ${rx * 2} 0 a${rx} ${ry} 0 1 0 ${-rx * 2} 0 Z`;
 }
 
 function detailElements(bulb: BulbShape): SVGPathElement[] {

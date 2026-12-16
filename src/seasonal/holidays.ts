@@ -9,6 +9,9 @@ import { lunarNewYearWindow } from "./lunarnewyear/dates";
 import { isOn, SEASONAL_SETTINGS } from "./settings";
 import { applyClovers } from "./stpatricks/Clovers";
 import { applyShamrockLights } from "./stpatricks/ShamrockLights";
+import { applyBatsAndGhosts } from "./halloween/BatsAndGhosts";
+import { applyCobwebs } from "./halloween/Cobwebs";
+import { applyPumpkinLights } from "./halloween/PumpkinLights";
 import { applyHeartLights } from "./valentines/HeartLights";
 import { applyHearts } from "./valentines/Hearts";
 
@@ -77,6 +80,15 @@ export const HOLIDAYS: Holiday[] = [
     window: annualWindow({ month: 3, day: 16 }, { month: 3, day: 17 }),
     lights: applyShamrockLights,
     particles: applyClovers,
+  },
+  {
+    id: "halloween",
+    name: "Halloween",
+    // The week leading up to Halloween
+    window: annualWindow({ month: 10, day: 24 }, { month: 10, day: 31 }),
+    lights: applyPumpkinLights,
+    particles: applyBatsAndGhosts,
+    decorations: applyCobwebs,
   },
 ];
 

@@ -31,6 +31,34 @@ export interface BulbShape {
   glow: { cy: number; r: number };
   /** Shine on the glass. */
   highlight: { cx: number; cy: number; rx: number; ry: number };
+  /** Fixed parts drawn over the glass whether lit or not, e.g. a lantern's caps and tassel. */
+  details?: BulbDetail[];
+}
+
+export interface BulbDetail {
+  d: string;
+  fill?: string;
+  stroke?: string;
+  strokeWidth?: number;
+  opacity?: number;
+}
+
+/** A circle as a path, so several can be combined into one bulb shape. */
+export function circlePath(cx: number, cy: number, r: number): string {
+  return `M${cx - r} ${cy} a${r} ${r} 0 1 0 ${r * 2} 0 a${r} ${r} 0 1 0 ${-r * 2} 0 Z`;
+}
+
+function detailElements(bulb: BulbShape): SVGPathElement[] {
+  return (bulb.details ?? []).map((detail) =>
+    svg("path", {
+      d: detail.d,
+      fill: detail.fill ?? "none",
+      ...(detail.stroke
+        ? { stroke: detail.stroke, "stroke-width": detail.strokeWidth ?? 1 }
+        : {}),
+      ...(detail.opacity !== undefined ? { opacity: detail.opacity } : {}),
+    })
+  );
 }
 
 /** Classic C9 Christmas bulb. */
@@ -242,7 +270,8 @@ function injectDefs(options: LightStrandOptions): void {
         rx: 1.2,
         fill: options.socketColor,
       }),
-      svg("path", { d: bulb.path, fill: `url(#hfx-lights-dim-${slot})` })
+      svg("path", { d: bulb.path, fill: `url(#hfx-lights-dim-${slot})` }),
+      ...detailElements(bulb)
     );
     baseTile.appendChild(group);
   }
@@ -263,6 +292,8 @@ function injectDefs(options: LightStrandOptions): void {
           fill: `url(#hfx-lights-glow-${slot})`,
         }),
         svg("path", { d: bulb.path, fill: `url(#hfx-lights-lit-${slot})` }),
+        // Details again, so the lit glass doesn't cover them
+        ...detailElements(bulb),
         svg("ellipse", {
           ...bulb.highlight,
           fill: "#fff",

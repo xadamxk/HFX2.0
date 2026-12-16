@@ -3,6 +3,11 @@ import { applySnow } from "./christmas/Snow";
 import { applySnowPiles } from "./christmas/SnowPiles";
 import { annualWindow, isInWindow, WindowForYear } from "./dateWindow";
 import { applyConfetti } from "./newyear/Confetti";
+import { applyGoldSparkles } from "./lunarnewyear/GoldSparkles";
+import { applyLanterns } from "./lunarnewyear/Lanterns";
+import { lunarNewYearWindow } from "./lunarnewyear/dates";
+import { applyClovers } from "./stpatricks/Clovers";
+import { applyShamrockLights } from "./stpatricks/ShamrockLights";
 import { applyHeartLights } from "./valentines/HeartLights";
 import { applyHearts } from "./valentines/Hearts";
 
@@ -40,6 +45,17 @@ export const HOLIDAYS: Holiday[] = [
     apply: () => applyConfetti(),
   },
   {
+    id: "lunarNewYear",
+    name: "Lunar New Year",
+    // Moves each year; New Year's Eve through the third day. Listed before
+    // Valentine's Day so it wins the years they overlap (e.g. 2029).
+    window: lunarNewYearWindow,
+    apply: (settings) => {
+      applyLanterns(settings);
+      applyGoldSparkles();
+    },
+  },
+  {
     id: "valentines",
     name: "Valentine's Day",
     // The two days before, and Valentine's Day itself
@@ -47,6 +63,16 @@ export const HOLIDAYS: Holiday[] = [
     apply: (settings) => {
       applyHeartLights(settings);
       applyHearts();
+    },
+  },
+  {
+    id: "stPatricks",
+    name: "St. Patrick's Day",
+    // The day before, and St. Patrick's Day itself
+    window: annualWindow({ month: 3, day: 16 }, { month: 3, day: 17 }),
+    apply: (settings) => {
+      applyShamrockLights(settings);
+      applyClovers();
     },
   },
 ];

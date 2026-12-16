@@ -7,6 +7,10 @@ import { CONFETTI_ID } from "../../seasonal/newyear/Confetti";
 import { HEARTS_ID } from "../../seasonal/valentines/Hearts";
 import { HEART_PALETTE } from "../../seasonal/valentines/HeartLights";
 import { DEFS_ID } from "../../seasonal/effects/LightStrand";
+import { LANTERN_PALETTE } from "../../seasonal/lunarnewyear/Lanterns";
+import { SPARKLES_ID } from "../../seasonal/lunarnewyear/GoldSparkles";
+import { SHAMROCK_PALETTE } from "../../seasonal/stpatricks/ShamrockLights";
+import { CLOVERS_ID } from "../../seasonal/stpatricks/Clovers";
 import {
   STATIC_CLASS,
   STRAND_CLASS,
@@ -176,6 +180,31 @@ describe("SeasonalEffects", () => {
       expect(document.getElementById(HEARTS_ID)).not.toBeNull();
     });
   });
+
+  it.each([
+    ["Lunar New Year", new Date(2027, 1, 6, 20), LANTERN_PALETTE, SPARKLES_ID],
+    [
+      "St. Patrick's Day",
+      new Date(2027, 2, 17, 20),
+      SHAMROCK_PALETTE,
+      CLOVERS_ID,
+    ],
+  ])(
+    "on %s, hangs its lights on posts and fills the page, with nothing else",
+    (_, date, palette, pageEffectId) => {
+      jest.useFakeTimers().setSystemTime(date);
+
+      SeasonalEffects.run(settings());
+
+      expect(strandCount()).toBe(1);
+      expect(
+        document.getElementById(DEFS_ID)!.getAttribute("data-palette")
+      ).toBe(palette);
+      expect(document.getElementById(pageEffectId)).not.toBeNull();
+      expect(hasSnow()).toBe(false);
+      expect(document.getElementById(HEARTS_ID)).toBeNull();
+    }
+  );
 
   describe("Holiday setting", () => {
     const holidaySetting = () =>

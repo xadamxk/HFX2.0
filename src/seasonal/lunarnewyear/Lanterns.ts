@@ -1,5 +1,4 @@
 import { applyLightStrand, BulbShape } from "../effects/LightStrand";
-import { SEASONAL_SETTINGS } from "../settings";
 
 export const LANTERN_PALETTE = "lantern";
 
@@ -34,17 +33,13 @@ const COLORS: [string, string][] = [
   ["#e01b24", "#ffad9e"],
 ];
 
-type Settings = Record<string, any>;
-
 /** Red paper lanterns hanging along the top of each thread post. */
-export function applyLanterns(settings: Settings): void {
+export function applyLanterns(): void {
   applyLightStrand({
     name: LANTERN_PALETTE,
     bulb: LANTERN_BULB,
     colors: COLORS,
     wireColor: "#5a1a14",
     socketColor: "#b8862b",
-    // The Twinkle setting applies to every holiday's lights; unset means on
-    twinkle: settings[SEASONAL_SETTINGS.TWINKLE] !== false,
   });
 }

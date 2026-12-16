@@ -1,10 +1,4 @@
-import { SEASONAL_SETTINGS } from "../settings";
-import {
-  DEFS_ID,
-  HEART_BULB,
-  STATIC_CLASS,
-  STRAND_CLASS,
-} from "../effects/LightStrand";
+import { DEFS_ID, HEART_BULB, STRAND_CLASS } from "../effects/LightStrand";
 import { applyHeartLights, HEART_PALETTE } from "./HeartLights";
 
 const threadPage = `
@@ -18,7 +12,7 @@ describe("applyHeartLights", () => {
   });
 
   it("hangs a strand of heart-shaped bulbs on each post", () => {
-    applyHeartLights({});
+    applyHeartLights();
 
     expect(document.querySelectorAll(`.post > .${STRAND_CLASS}`)).toHaveLength(
       2
@@ -32,29 +26,12 @@ describe("applyHeartLights", () => {
   });
 
   it("uses reds and pinks", () => {
-    applyHeartLights({});
+    applyHeartLights();
 
     const colors = Array.from(
       document.querySelectorAll(`#${DEFS_ID} [id^="hfx-lights-lit-"] stop`)
     ).map((stop) => stop.getAttribute("stop-color"));
     expect(colors.length).toBeGreaterThan(0);
     colors.forEach((color) => expect(color).toMatch(/^#(f|e)/));
-  });
-
-  it("follows the Twinkle setting", () => {
-    applyHeartLights({ [SEASONAL_SETTINGS.TWINKLE]: false });
-    expect(
-      document
-        .querySelector(`.${STRAND_CLASS}`)!
-        .classList.contains(STATIC_CLASS)
-    ).toBe(true);
-
-    document.body.innerHTML = threadPage;
-    applyHeartLights({});
-    expect(
-      document
-        .querySelector(`.${STRAND_CLASS}`)!
-        .classList.contains(STATIC_CLASS)
-    ).toBe(false);
   });
 });

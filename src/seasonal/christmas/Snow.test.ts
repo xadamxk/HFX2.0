@@ -1,4 +1,4 @@
-import { SEASONAL_SETTINGS, SNOW_DENSITIES } from "../settings";
+import { SEASONAL_SETTINGS, PARTICLE_AMOUNTS } from "../settings";
 import {
   applySnow,
   SNOW_FALL_CLASS,
@@ -8,7 +8,7 @@ import {
 } from "./Snow";
 
 const settings = (overrides: Record<string, unknown> = {}) => ({
-  [SEASONAL_SETTINGS.CHRISTMAS_SNOW_DENSITY]: SNOW_DENSITIES.MEDIUM,
+  [SEASONAL_SETTINGS.PARTICLE_AMOUNT]: PARTICLE_AMOUNTS.MEDIUM,
   ...overrides,
 });
 
@@ -39,23 +39,21 @@ describe("applySnow", () => {
     expect(document.querySelectorAll(`#${SNOW_STYLE_ID}`)).toHaveLength(1);
   });
 
-  it("scales the flake count with density, falling back to medium", () => {
+  it("scales the flake count with the particle amount, falling back to medium", () => {
     const countFor = (density: unknown) => {
       document.body.innerHTML = "";
-      applySnow(
-        settings({ [SEASONAL_SETTINGS.CHRISTMAS_SNOW_DENSITY]: density })
-      );
+      applySnow(settings({ [SEASONAL_SETTINGS.PARTICLE_AMOUNT]: density }));
       return flakeCount();
     };
 
-    const light = countFor(SNOW_DENSITIES.LIGHT);
-    const medium = countFor(SNOW_DENSITIES.MEDIUM);
-    const heavy = countFor(SNOW_DENSITIES.HEAVY);
+    const light = countFor(PARTICLE_AMOUNTS.LIGHT);
+    const medium = countFor(PARTICLE_AMOUNTS.MEDIUM);
+    const heavy = countFor(PARTICLE_AMOUNTS.HEAVY);
     expect(light).toBeLessThan(medium);
     expect(medium).toBeLessThan(heavy);
     expect(countFor("unknown")).toBe(medium);
-    expect(document.getElementById(SNOW_ID)!.getAttribute("data-density")).toBe(
-      SNOW_DENSITIES.MEDIUM
+    expect(document.getElementById(SNOW_ID)!.getAttribute("data-amount")).toBe(
+      PARTICLE_AMOUNTS.MEDIUM
     );
   });
 
@@ -86,9 +84,7 @@ describe("applySnow", () => {
   });
 
   it("keeps every flake inside its tile so the repeat has no cut flakes", () => {
-    applySnow(
-      settings({ [SEASONAL_SETTINGS.CHRISTMAS_SNOW_DENSITY]: "heavy" })
-    );
+    applySnow(settings({ [SEASONAL_SETTINGS.PARTICLE_AMOUNT]: "heavy" }));
 
     document.querySelectorAll(`#${SNOW_ID} pattern`).forEach((pattern) => {
       const tile = Number(pattern.getAttribute("width"));

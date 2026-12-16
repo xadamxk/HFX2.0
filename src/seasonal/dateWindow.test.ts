@@ -73,19 +73,16 @@ describe("activeHoliday", () => {
   });
 
   it("returns the first listed holiday when windows overlap", () => {
-    const apply = () => undefined;
     const holidays = [
       {
         id: "a",
         name: "A",
         window: annualWindow({ month: 1, day: 1 }, { month: 1, day: 5 }),
-        apply,
       },
       {
         id: "b",
         name: "B",
         window: annualWindow({ month: 1, day: 3 }, { month: 1, day: 9 }),
-        apply,
       },
     ];
     expect(activeHoliday(at(2027, 1, 4), holidays)?.id).toBe("a");

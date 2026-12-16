@@ -1,8 +1,8 @@
 import SelectorManager from "../../core/SelectorManager";
 import {
+  PARTICLE_AMOUNTS,
+  particleAmount,
   SEASONAL_FEATURE_NAME,
-  SEASONAL_SETTINGS,
-  SNOW_DENSITIES,
 } from "../settings";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -12,7 +12,7 @@ export const PILE_HOST_CLASS = "hfx-snow-pile-host";
 export const PILE_STYLE_ID = "hfx-snow-pile-style";
 export const PILE_DEFS_ID = "hfx-snow-pile-defs";
 /** Thread title bars and forum category headers. */
-export const PILE_SELECTOR = "td.thead";
+export const PILE_SELECTOR = "#content td.thead";
 
 /*
  * Each pile is static: a thin, gently uneven layer of snow along the whole top of
@@ -52,10 +52,10 @@ const SNOW_LEVEL = 0.7;
 // Redraw after the window stops resizing for this long (ms)
 const RESIZE_DEBOUNCE_MS = 200;
 
-const MAX_HEIGHT: Record<SNOW_DENSITIES, number> = {
-  [SNOW_DENSITIES.LIGHT]: 10,
-  [SNOW_DENSITIES.MEDIUM]: 15,
-  [SNOW_DENSITIES.HEAVY]: 20,
+const MAX_HEIGHT: Record<PARTICLE_AMOUNTS, number> = {
+  [PARTICLE_AMOUNTS.LIGHT]: 10,
+  [PARTICLE_AMOUNTS.MEDIUM]: 15,
+  [PARTICLE_AMOUNTS.HEAVY]: 20,
 };
 
 const STYLES = `
@@ -119,11 +119,7 @@ export function applySnowPiles(settings: Settings): void {
     .filter((host) => !host.querySelector(`:scope > .${PILE_CLASS}`));
   if (hosts.length === 0) return;
 
-  const density = Object.values(SNOW_DENSITIES).includes(
-    settings[SEASONAL_SETTINGS.CHRISTMAS_SNOW_DENSITY]
-  )
-    ? (settings[SEASONAL_SETTINGS.CHRISTMAS_SNOW_DENSITY] as SNOW_DENSITIES)
-    : SNOW_DENSITIES.MEDIUM;
+  const density = particleAmount(settings);
 
   injectStyles();
   injectDefs();

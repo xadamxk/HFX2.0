@@ -8,6 +8,8 @@
  * repaints and no JavaScript once it's on the page.
  */
 
+import { PARTICLE_AMOUNTS, PARTICLE_SCALE } from "../settings";
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 // How far a layer sways either side, in px; the layer is widened by this much so no edge shows
@@ -43,11 +45,11 @@ export interface FallingOptions {
   /** Id of the container, and prefix of its class names and keyframes. */
   prefix: string;
   layers: FallingLayer[];
-  /** Multiplier on each layer's piece count. */
-  scale: number;
+  /** The Drifting Particle Amount setting, applied to every layer's piece count. */
+  amount: PARTICLE_AMOUNTS;
+  /** This effect's own multiplier on top of the amount, e.g. to make snow a bit lighter. */
+  scale?: number;
   draw: (context: DrawContext) => void;
-  /** Extra attributes for the container, e.g. data-density. */
-  attributes?: Record<string, string>;
   /** Which way the pieces drift: down like snow (default) or up like floating hearts. */
   direction?: "down" | "up";
 }
@@ -139,9 +141,7 @@ export function applyFallingLayers(options: FallingOptions): void {
   const container = document.createElement("div");
   container.id = names.container;
   container.setAttribute("aria-hidden", "true");
-  for (const [name, value] of Object.entries(options.attributes ?? {})) {
-    container.setAttribute(name, value);
-  }
+  container.setAttribute("data-amount", options.amount);
   options.layers.forEach((layer) =>
     container.appendChild(buildLayer(options, layer))
   );
@@ -173,7 +173,12 @@ function buildLayer(options: FallingOptions, layer: FallingLayer): HTMLElement {
   });
   options.draw({
     layer,
-    count: Math.max(1, Math.round(layer.pieces * options.scale)),
+    count: Math.max(
+      1,
+      Math.round(
+        layer.pieces * (options.scale ?? 1) * PARTICLE_SCALE[options.amount]
+      )
+    ),
     random: seededRandom(layer.tile),
     idPrefix,
     defs,

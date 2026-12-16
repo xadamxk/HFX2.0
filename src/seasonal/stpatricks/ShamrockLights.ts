@@ -3,7 +3,6 @@ import {
   BulbShape,
   circlePath,
 } from "../effects/LightStrand";
-import { SEASONAL_SETTINGS } from "../settings";
 
 export const SHAMROCK_PALETTE = "shamrock";
 
@@ -29,17 +28,13 @@ const COLORS: [string, string][] = [
   ["#22a845", "#bdf2cb"],
 ];
 
-type Settings = Record<string, any>;
-
 /** Shamrock-shaped lights along the top of each thread post. */
-export function applyShamrockLights(settings: Settings): void {
+export function applyShamrockLights(): void {
   applyLightStrand({
     name: SHAMROCK_PALETTE,
     bulb: SHAMROCK_BULB,
     colors: COLORS,
     wireColor: "#2f5a2f",
     socketColor: "#1f3a1f",
-    // The Twinkle setting applies to every holiday's lights; unset means on
-    twinkle: settings[SEASONAL_SETTINGS.TWINKLE] !== false,
   });
 }

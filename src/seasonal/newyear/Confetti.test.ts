@@ -15,7 +15,7 @@ describe("applyConfetti", () => {
   });
 
   it("adds three falling layers of confetti over the page", () => {
-    applyConfetti();
+    applyConfetti({});
 
     const confetti = document.getElementById(CONFETTI_ID)!;
     expect(confetti.getAttribute("aria-hidden")).toBe("true");
@@ -28,7 +28,7 @@ describe("applyConfetti", () => {
   });
 
   it("mixes paper strips and dots in gold, silver and other colours", () => {
-    applyConfetti();
+    applyConfetti({});
 
     const shapes = new Set(Array.from(pieces()).map((piece) => piece.tagName));
     const colors = new Set(
@@ -40,15 +40,15 @@ describe("applyConfetti", () => {
   });
 
   it("is idempotent", () => {
-    applyConfetti();
-    applyConfetti();
+    applyConfetti({});
+    applyConfetti({});
 
     expect(document.querySelectorAll(`#${CONFETTI_ID}`)).toHaveLength(1);
     expect(document.querySelectorAll(`#${CONFETTI_STYLE_ID}`)).toHaveLength(1);
   });
 
   it("only animates whole layers, and is hidden for reduced motion", () => {
-    applyConfetti();
+    applyConfetti({});
 
     const css = document.getElementById(CONFETTI_STYLE_ID)!.textContent!;
     expect(css).toContain("pointer-events: none");
@@ -64,7 +64,7 @@ describe("applyConfetti", () => {
   });
 
   it("keeps every piece inside its tile at any angle", () => {
-    applyConfetti();
+    applyConfetti({});
 
     document.querySelectorAll(`#${CONFETTI_ID} pattern`).forEach((pattern) => {
       const tile = Number(pattern.getAttribute("width"));

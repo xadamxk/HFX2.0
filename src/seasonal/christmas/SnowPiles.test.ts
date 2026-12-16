@@ -1,5 +1,5 @@
 import SelectorManager from "../../core/SelectorManager";
-import { SEASONAL_SETTINGS, SNOW_DENSITIES } from "../settings";
+import { SEASONAL_SETTINGS, PARTICLE_AMOUNTS } from "../settings";
 import {
   applySnowPiles,
   createModel,
@@ -17,13 +17,14 @@ import {
 } from "./SnowPiles";
 
 const settings = (overrides: Record<string, unknown> = {}) => ({
-  [SEASONAL_SETTINGS.CHRISTMAS_SNOW_DENSITY]: SNOW_DENSITIES.MEDIUM,
+  [SEASONAL_SETTINGS.PARTICLE_AMOUNT]: PARTICLE_AMOUNTS.MEDIUM,
   ...overrides,
 });
 
-const page = `
+const page = `<div id="content">
   <table class="tborder"><tr><td class="thead">Hack Forums Official Information</td></tr></table>
-  <table class="tborder"><tr><td class="thead">Board Statistics</td></tr></table>`;
+  <table class="tborder"><tr><td class="thead">Board Statistics</td></tr></table>
+</div>`;
 
 /** Seeded random, so pile shapes are repeatable. */
 function seeded(seed = 1): () => number {
@@ -139,17 +140,13 @@ describe("applySnowPiles", () => {
   });
 
   it("makes piles taller with heavier snow", () => {
-    applySnowPiles(
-      settings({ [SEASONAL_SETTINGS.CHRISTMAS_SNOW_DENSITY]: "light" })
-    );
+    applySnowPiles(settings({ [SEASONAL_SETTINGS.PARTICLE_AMOUNT]: "light" }));
     const light = document.querySelector<HTMLElement>(`.${PILE_CLASS}`)!.style
       .height;
     stopSnowPiles();
     document.body.innerHTML = page;
     setWidths(900);
-    applySnowPiles(
-      settings({ [SEASONAL_SETTINGS.CHRISTMAS_SNOW_DENSITY]: "heavy" })
-    );
+    applySnowPiles(settings({ [SEASONAL_SETTINGS.PARTICLE_AMOUNT]: "heavy" }));
     const heavy = document.querySelector<HTMLElement>(`.${PILE_CLASS}`)!.style
       .height;
 

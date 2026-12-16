@@ -1,6 +1,10 @@
 import SeasonalEffects from "./SeasonalEffects";
 import { Util } from "../../core/Util";
-import { AUTO_HOLIDAY, SEASONAL_SETTINGS } from "../../seasonal/settings";
+import {
+  AUTO_HOLIDAY,
+  PARTICLE_AMOUNTS,
+  SEASONAL_SETTINGS,
+} from "../../seasonal/settings";
 import { HOLIDAYS } from "../../seasonal/holidays";
 import { Dropdown } from "../../configuration/configurables/Dropdown";
 import { CONFETTI_ID } from "../../seasonal/newyear/Confetti";
@@ -11,10 +15,7 @@ import { LANTERN_PALETTE } from "../../seasonal/lunarnewyear/Lanterns";
 import { SPARKLES_ID } from "../../seasonal/lunarnewyear/GoldSparkles";
 import { SHAMROCK_PALETTE } from "../../seasonal/stpatricks/ShamrockLights";
 import { CLOVERS_ID } from "../../seasonal/stpatricks/Clovers";
-import {
-  STATIC_CLASS,
-  STRAND_CLASS,
-} from "../../seasonal/christmas/ChristmasLights";
+import { STRAND_CLASS } from "../../seasonal/christmas/ChristmasLights";
 import { SNOW_ID } from "../../seasonal/christmas/Snow";
 import { PILE_CLASS, stopSnowPiles } from "../../seasonal/christmas/SnowPiles";
 
@@ -22,8 +23,9 @@ const threadPage = `<div class="post" id="post_1"><div class="post_wrapper">One<
 
 const settings = (overrides: Record<string, unknown> = {}) => ({
   enabled: true,
-  [SEASONAL_SETTINGS.TWINKLE]: true,
   [SEASONAL_SETTINGS.HOLIDAY]: AUTO_HOLIDAY,
+  [SEASONAL_SETTINGS.DRIFTING_PARTICLES]: true,
+  [SEASONAL_SETTINGS.HOLIDAY_LIGHTS]: true,
   ...overrides,
 });
 
@@ -73,28 +75,143 @@ describe("SeasonalEffects", () => {
 
   it("piles snow on headers", () => {
     jest.useFakeTimers().setSystemTime(new Date(2026, 11, 20));
-    document.body.innerHTML = `<table><tr><td class="thead">Board Statistics</td></tr></table>`;
+    document.body.innerHTML = `<div id="content"><table><tr><td class="thead">Board Statistics</td></tr></table></div>`;
 
     SeasonalEffects.run(settings());
 
     expect(document.querySelector(`td.thead > .${PILE_CLASS}`)).not.toBeNull();
   });
 
-  it("keeps only the style settings: lights, snow and piles have no on/off of their own", () => {
+  it("offers the Holiday, particles, particle amount and thread lights settings only", () => {
     const ids = SeasonalEffects.configurables?.map(
       (configurable) => configurable.id
     );
 
-    expect(ids).toEqual(
-      expect.arrayContaining([
-        SEASONAL_SETTINGS.CHRISTMAS_PALETTE,
-        SEASONAL_SETTINGS.TWINKLE,
-        SEASONAL_SETTINGS.CHRISTMAS_SNOW_DENSITY,
-      ])
+    expect(ids).toEqual([
+      SEASONAL_SETTINGS.HOLIDAY,
+      SEASONAL_SETTINGS.DRIFTING_PARTICLES,
+      SEASONAL_SETTINGS.PARTICLE_AMOUNT,
+      SEASONAL_SETTINGS.HOLIDAY_LIGHTS,
+    ]);
+  });
+
+  describe("Drifting Particles, its amount, and Holiday Lights", () => {
+    const holidays: [string, Date, string][] = [
+      ["Christmas", new Date(2026, 11, 20), SNOW_ID],
+      ["Lunar New Year", new Date(2027, 1, 6), SPARKLES_ID],
+      ["Valentine's Day", new Date(2027, 1, 13), HEARTS_ID],
+      ["St. Patrick's Day", new Date(2027, 2, 17), CLOVERS_ID],
+    ];
+
+    it.each([
+      ...holidays,
+      ["New Year", new Date(2026, 11, 31, 21), CONFETTI_ID] as [
+        string,
+        Date,
+        string,
+      ],
+    ])(
+      "on %s, the particle amount sets how many particles drift",
+      (_, date, particlesId) => {
+        jest.useFakeTimers().setSystemTime(date);
+        const countFor = (amount: PARTICLE_AMOUNTS) => {
+          document.head.innerHTML = "";
+          document.body.innerHTML = threadPage;
+          SeasonalEffects.run(
+            settings({ [SEASONAL_SETTINGS.PARTICLE_AMOUNT]: amount })
+          );
+          const container = document.getElementById(particlesId)!;
+          expect(container.getAttribute("data-amount")).toBe(amount);
+          return container.querySelectorAll("pattern > *").length;
+        };
+
+        const light = countFor(PARTICLE_AMOUNTS.LIGHT);
+        const medium = countFor(PARTICLE_AMOUNTS.MEDIUM);
+        const heavy = countFor(PARTICLE_AMOUNTS.HEAVY);
+        expect(light).toBeLessThan(medium);
+        expect(medium).toBeLessThan(heavy);
+      }
     );
-    ["christmasLights", "christmasSnow", "christmasSnowPiles"].forEach((id) =>
-      expect(ids).not.toContain(id)
+
+    it.each(holidays)(
+      "on %s, turning particles off keeps the lights",
+      (_, date, particlesId) => {
+        jest.useFakeTimers().setSystemTime(date);
+
+        SeasonalEffects.run(
+          settings({ [SEASONAL_SETTINGS.DRIFTING_PARTICLES]: false })
+        );
+
+        expect(document.getElementById(particlesId)).toBeNull();
+        expect(strandCount()).toBe(1);
+      }
     );
+
+    it.each(holidays)(
+      "on %s, turning thread lights off keeps the particles",
+      (_, date, particlesId) => {
+        jest.useFakeTimers().setSystemTime(date);
+
+        SeasonalEffects.run(
+          settings({ [SEASONAL_SETTINGS.HOLIDAY_LIGHTS]: false })
+        );
+
+        expect(strandCount()).toBe(0);
+        expect(document.getElementById(particlesId)).not.toBeNull();
+      }
+    );
+
+    it("hangs lights in title bars too, following Holiday Lights", () => {
+      jest.useFakeTimers().setSystemTime(new Date(2027, 1, 13));
+      const forumPage = `<div id="content">
+        <table><tr><td class="thead">Forums in Site News</td></tr></table>
+        <table><tr><td class="thead">Site News</td></tr></table>
+      </div>`;
+      document.body.innerHTML = forumPage;
+
+      SeasonalEffects.run(settings());
+      expect(
+        document.querySelectorAll(`td.thead > .${STRAND_CLASS}`)
+      ).toHaveLength(2);
+
+      document.head.innerHTML = "";
+      document.body.innerHTML = forumPage;
+      SeasonalEffects.run(
+        settings({ [SEASONAL_SETTINGS.HOLIDAY_LIGHTS]: false })
+      );
+      expect(strandCount()).toBe(0);
+    });
+
+    it("treats unset settings as on", () => {
+      jest.useFakeTimers().setSystemTime(new Date(2026, 11, 20));
+
+      SeasonalEffects.run({ enabled: true });
+
+      expect(strandCount()).toBe(1);
+      expect(hasSnow()).toBe(true);
+    });
+
+    it("keeps Christmas snow piles even with particles off", () => {
+      jest.useFakeTimers().setSystemTime(new Date(2026, 11, 20));
+      document.body.innerHTML = `<div id="content"><table><tr><td class="thead">Board Statistics</td></tr></table></div>`;
+
+      SeasonalEffects.run(
+        settings({ [SEASONAL_SETTINGS.DRIFTING_PARTICLES]: false })
+      );
+
+      expect(hasSnow()).toBe(false);
+      expect(document.querySelector(`.${PILE_CLASS}`)).not.toBeNull();
+    });
+
+    it("turns off New Year's confetti with particles, as it has nothing else", () => {
+      jest.useFakeTimers().setSystemTime(new Date(2026, 11, 31, 21));
+
+      SeasonalEffects.run(
+        settings({ [SEASONAL_SETTINGS.DRIFTING_PARTICLES]: false })
+      );
+
+      expect(document.getElementById(CONFETTI_ID)).toBeNull();
+    });
   });
 
   it("shows nothing for Christmas when the feature is disabled", () => {
@@ -270,19 +387,16 @@ describe("SeasonalEffects", () => {
         expect(strandCount()).toBe(1);
       });
 
-      it("still applies the style settings", () => {
+      it("still applies the other settings", () => {
         SeasonalEffects.run(
           settings({
             [SEASONAL_SETTINGS.HOLIDAY]: "christmas",
-            [SEASONAL_SETTINGS.TWINKLE]: false,
+            [SEASONAL_SETTINGS.HOLIDAY_LIGHTS]: false,
           })
         );
 
-        expect(
-          document
-            .querySelector(`.${STRAND_CLASS}`)!
-            .classList.contains(STATIC_CLASS)
-        ).toBe(true);
+        expect(strandCount()).toBe(0);
+        expect(hasSnow()).toBe(true);
       });
 
       it("falls back to the schedule for an unknown holiday", () => {

@@ -4,16 +4,16 @@ import { Feature } from "../../core/Feature";
 import Global from "../../sections/Global";
 import {
   activeHoliday,
+  applyHoliday,
   findHoliday,
   Holiday,
   HOLIDAYS,
 } from "../../seasonal/holidays";
 import {
   AUTO_HOLIDAY,
-  CHRISTMAS_PALETTES,
   SEASONAL_FEATURE_NAME,
+  PARTICLE_AMOUNTS,
   SEASONAL_SETTINGS,
-  SNOW_DENSITIES,
 } from "../../seasonal/settings";
 
 class SeasonalEffects extends Feature {
@@ -40,34 +40,31 @@ class SeasonalEffects extends Feature {
             })),
           ],
         }),
-        new Dropdown({
-          id: SEASONAL_SETTINGS.CHRISTMAS_PALETTE,
-          label: "Christmas Light Colors",
-          description: "Colors of the Christmas lights.",
-          default: CHRISTMAS_PALETTES.MULTICOLOR,
-          options: [
-            { label: "Multicolor", value: CHRISTMAS_PALETTES.MULTICOLOR },
-            { label: "Warm White", value: CHRISTMAS_PALETTES.WARM_WHITE },
-          ],
-        }),
         new Checkbox({
-          id: SEASONAL_SETTINGS.TWINKLE,
-          label: "Twinkle",
+          id: SEASONAL_SETTINGS.DRIFTING_PARTICLES,
+          label: "Drifting Particles",
           description:
-            "Animates the holiday lights on posts. Always off when your system asks for reduced motion.",
+            "Snow, confetti, hearts and other pieces falling or floating across the page. Always hidden when your system asks for reduced motion.",
           default: true,
         }),
         new Dropdown({
-          id: SEASONAL_SETTINGS.CHRISTMAS_SNOW_DENSITY,
-          label: "Snow Amount",
+          id: SEASONAL_SETTINGS.PARTICLE_AMOUNT,
+          label: "Drifting Particle Amount",
           description:
-            "How heavily the Christmas snow falls, and how deep it piles on headers.",
-          default: SNOW_DENSITIES.MEDIUM,
+            "How many particles drift across the page for every holiday. Also sets how deep Christmas snow piles on headers.",
+          default: PARTICLE_AMOUNTS.MEDIUM,
           options: [
-            { label: "Light", value: SNOW_DENSITIES.LIGHT },
-            { label: "Medium", value: SNOW_DENSITIES.MEDIUM },
-            { label: "Heavy", value: SNOW_DENSITIES.HEAVY },
+            { label: "Light", value: PARTICLE_AMOUNTS.LIGHT },
+            { label: "Medium", value: PARTICLE_AMOUNTS.MEDIUM },
+            { label: "Heavy", value: PARTICLE_AMOUNTS.HEAVY },
           ],
+        }),
+        new Checkbox({
+          id: SEASONAL_SETTINGS.HOLIDAY_LIGHTS,
+          label: "Holiday Lights",
+          description:
+            "Each holiday's string of lights along the top of posts in threads, and behind the title bars on forum and index pages.",
+          default: true,
         }),
       ],
     });
@@ -77,7 +74,7 @@ class SeasonalEffects extends Feature {
     const holiday = this.holidayToShow(settings, new Date());
     if (!holiday) return;
     this.logger.debug(`Applying ${holiday.name} effects.`);
-    holiday.apply(settings);
+    applyHoliday(holiday, settings);
   }
 
   /** The holiday the user picked, or on Auto (or an unknown pick) the one whose dates include `now`. */

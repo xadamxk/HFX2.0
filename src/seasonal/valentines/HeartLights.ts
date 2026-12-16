@@ -1,5 +1,4 @@
 import { applyLightStrand, HEART_BULB } from "../effects/LightStrand";
-import { SEASONAL_SETTINGS } from "../settings";
 
 export const HEART_PALETTE = "valentine";
 
@@ -12,17 +11,13 @@ const COLORS: [string, string][] = [
   ["#ff4f7b", "#ffccd8"], // rose
 ];
 
-type Settings = Record<string, any>;
-
 /** Heart-shaped lights along the top of each thread post. */
-export function applyHeartLights(settings: Settings): void {
+export function applyHeartLights(): void {
   applyLightStrand({
     name: HEART_PALETTE,
     bulb: HEART_BULB,
     colors: COLORS,
     wireColor: "#7a3b52",
     socketColor: "#4a2433",
-    // The Twinkle setting applies to every holiday's lights; unset means on
-    twinkle: settings[SEASONAL_SETTINGS.TWINKLE] !== false,
   });
 }

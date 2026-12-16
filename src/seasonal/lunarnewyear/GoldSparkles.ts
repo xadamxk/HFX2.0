@@ -5,6 +5,7 @@ import {
   fallingClasses,
   svg,
 } from "../effects/FallingLayers";
+import { particleAmount } from "../settings";
 
 const NAMES = fallingClasses("hfx-sparkles");
 export const SPARKLES_ID = NAMES.container;
@@ -76,11 +77,11 @@ function drawSparkles({ layer, count, random, tile }: DrawContext) {
 }
 
 /** Gold sparkles drifting down the page. Safe to call more than once. */
-export function applyGoldSparkles(): void {
+export function applyGoldSparkles(settings: Record<string, any>): void {
   applyFallingLayers({
     prefix: SPARKLES_ID,
     layers: LAYERS,
-    scale: 1,
+    amount: particleAmount(settings),
     draw: drawSparkles,
   });
 }

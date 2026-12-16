@@ -5,6 +5,7 @@ import {
   fallingClasses,
   svg,
 } from "../effects/FallingLayers";
+import { particleAmount } from "../settings";
 import { circlePath } from "../effects/LightStrand";
 
 const NAMES = fallingClasses("hfx-clovers");
@@ -83,11 +84,11 @@ function drawClovers({ layer, count, random, tile }: DrawContext) {
 }
 
 /** Clovers drifting down the page. Safe to call more than once. */
-export function applyClovers(): void {
+export function applyClovers(settings: Record<string, any>): void {
   applyFallingLayers({
     prefix: CLOVERS_ID,
     layers: LAYERS,
-    scale: 1,
+    amount: particleAmount(settings),
     draw: drawClovers,
   });
 }

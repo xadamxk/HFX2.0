@@ -1,9 +1,11 @@
 import { getPosts } from "../../core/Posts";
+import SelectorManager from "../../core/SelectorManager";
 import { SEASONAL_FEATURE_NAME } from "../settings";
 import { svg } from "./FallingLayers";
 
 /*
  * Shared building block: a string of lights along the top of each thread post,
+ * and behind the text of forum and category title bars,
  * with any bulb shape and colours (Christmas C9 bulbs, Valentine's hearts, ...).
  *
  * Performance: the strand is drawn once into SVG <pattern>s that tile across each
@@ -15,8 +17,13 @@ import { svg } from "./FallingLayers";
  */
 
 export const STRAND_CLASS = "hfx-lights";
-export const STATIC_CLASS = "hfx-lights-static";
 export const POST_CLASS = "hfx-lights-post";
+export const HEADER_CLASS = "hfx-lights-header";
+/**
+ * Title bars of forum thread lists and index categories. Only in the
+ * page content, so the hidden login popup's bar never gets one.
+ */
+export const HEADER_SELECTOR = "#content td.thead";
 export const LAYER_CLASS = "hfx-lights-layer";
 export const TWINKLE_CLASS = "hfx-lights-twinkle";
 export const STYLE_ID = "hfx-lights-style";
@@ -83,7 +90,6 @@ export interface LightStrandOptions {
   colors: [string, string][];
   wireColor: string;
   socketColor: string;
-  twinkle: boolean;
 }
 
 const BULB_SPACING = 40;
@@ -109,6 +115,20 @@ const GROUP_TIMINGS = [
 const STYLES = `
   /* div.post outranks HF's own .post padding rule */
   div.post.${POST_CLASS} { position: relative; padding-top: 30px; }
+  /*
+   * Title bars keep their height: the strand hangs behind the title, dimmed to 60%,
+   * and the title and icons (Font Awesome glyphs, so text) get a dark halo to
+   * stay readable over the bulbs. isolation puts the strand above the bar's
+   * background but below its text.
+   */
+  td.thead.${HEADER_CLASS} { position: relative; isolation: isolate; }
+  .${HEADER_CLASS} > .${STRAND_CLASS} { top: -2px; z-index: -1; opacity: 0.6; }
+  td.thead.${HEADER_CLASS}, td.thead.${HEADER_CLASS} * {
+    text-shadow: 0 0 2px rgba(0, 0, 0, 0.95), 0 0 6px rgba(0, 0, 0, 0.85);
+  }
+  td.thead.${HEADER_CLASS} img {
+    filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 4px rgba(0, 0, 0, 0.7));
+  }
   .${STRAND_CLASS} {
     position: absolute; left: 0; right: 0; top: -4px; height: ${STRAND_HEIGHT}px;
     overflow: hidden; pointer-events: none; z-index: 2;
@@ -133,39 +153,58 @@ const STYLES = `
     0%, 40%, 70%, 100% { opacity: 1; }
     52% { opacity: 0.1; }
   }
-  .${STATIC_CLASS} .${TWINKLE_CLASS} { animation: none; will-change: auto; }
   @media (prefers-reduced-motion: reduce) {
     .${TWINKLE_CLASS} { animation: none; will-change: auto; }
   }
 `;
 
 /**
- * Hang a strand of lights along the top of each thread post.
- * Safe to call more than once: posts that already have a strand are skipped.
+ * Hang a strand of lights along the top of each thread post. Pages without posts
+ * (forum thread lists, the index) get one behind each title bar's text instead;
+ * thread pages don't, as the posts already have lights and it broke the
+ * thread's title bar.
+ * Safe to call more than once: places that already have a strand are skipped.
  */
 export function applyLightStrand(options: LightStrandOptions): void {
   const posts = getPosts({
     optional: true,
     featureName: SEASONAL_FEATURE_NAME,
   });
-  if (posts.length === 0) return;
+  const headers =
+    posts.length > 0
+      ? []
+      : SelectorManager.getInstance().queryAll<HTMLElement>(
+          HEADER_SELECTOR,
+          document,
+          true,
+          SEASONAL_FEATURE_NAME
+        );
+  if (posts.length === 0 && headers.length === 0) return;
 
   injectStyles();
   injectDefs(options);
-  const strand = buildStrand(options.twinkle);
-  posts.forEach((post, index) => attach(post.el, strand, index));
+  const strand = buildStrand();
+  posts.forEach((post, index) => attach(post.el, strand, index, POST_CLASS));
+  headers.forEach((header, index) =>
+    attach(header, strand, posts.length + index, HEADER_CLASS)
+  );
 }
 
-function attach(post: HTMLElement, strand: HTMLElement, index: number): void {
-  if (post.querySelector(`:scope > .${STRAND_CLASS}`)) return;
+function attach(
+  host: HTMLElement,
+  strand: HTMLElement,
+  index: number,
+  hostClass: string
+): void {
+  if (host.querySelector(`:scope > .${STRAND_CLASS}`)) return;
   const copy = strand.cloneNode(true) as HTMLElement;
-  // Offset each copy so neighbouring posts don't twinkle in lockstep
+  // Offset each copy so neighbouring strands don't twinkle in lockstep
   copy.style.setProperty(
     "--hfx-lights-offset",
     `-${((index * 1.37) % 5).toFixed(2)}s`
   );
-  post.classList.add(POST_CLASS);
-  post.prepend(copy);
+  host.classList.add(hostClass);
+  host.prepend(copy);
 }
 
 function injectStyles(): void {
@@ -319,11 +358,9 @@ function layer(patternId: string, className: string): SVGSVGElement {
 }
 
 /** The strand every post gets a copy of: the base layer plus one layer per twinkle group. */
-function buildStrand(twinkle: boolean): HTMLElement {
+function buildStrand(): HTMLElement {
   const wrapper = document.createElement("div");
-  wrapper.className = twinkle
-    ? STRAND_CLASS
-    : `${STRAND_CLASS} ${STATIC_CLASS}`;
+  wrapper.className = STRAND_CLASS;
   wrapper.setAttribute("aria-hidden", "true");
   wrapper.appendChild(layer(BASE_PATTERN_ID, LAYER_CLASS));
   GROUP_TIMINGS.forEach((_, group) => {

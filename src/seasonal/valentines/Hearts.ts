@@ -5,6 +5,7 @@ import {
   fallingClasses,
   svg,
 } from "../effects/FallingLayers";
+import { particleAmount } from "../settings";
 
 const NAMES = fallingClasses("hfx-hearts");
 export const HEARTS_ID = NAMES.container;
@@ -85,14 +86,14 @@ function drawHearts({ layer, count, random, tile }: DrawContext) {
 }
 
 /**
- * Hearts floating gently up the page. No setting of its own: it's on whenever
- * Seasonal Effects is. Safe to call more than once.
+ * Hearts floating gently up the page. Follows the Drifting Particles
+ * settings. Safe to call more than once.
  */
-export function applyHearts(): void {
+export function applyHearts(settings: Record<string, any>): void {
   applyFallingLayers({
     prefix: HEARTS_ID,
     layers: LAYERS,
-    scale: 1,
+    amount: particleAmount(settings),
     draw: drawHearts,
     direction: "up",
   });

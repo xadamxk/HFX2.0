@@ -1,7 +1,6 @@
 import { isInWindow } from "../dateWindow";
 import { activeHoliday } from "../holidays";
-import { SEASONAL_SETTINGS } from "../settings";
-import { DEFS_ID, STATIC_CLASS, STRAND_CLASS } from "../effects/LightStrand";
+import { DEFS_ID, STRAND_CLASS } from "../effects/LightStrand";
 import { LUNAR_NEW_YEAR_DATES, lunarNewYearWindow } from "./dates";
 import { applyLanterns, LANTERN_BULB, LANTERN_PALETTE } from "./Lanterns";
 import {
@@ -61,7 +60,7 @@ describe("Lunar New Year effects", () => {
   });
 
   it("hangs red lanterns with gold caps and tassels on posts", () => {
-    applyLanterns({});
+    applyLanterns();
 
     expect(document.querySelectorAll(`.post > .${STRAND_CLASS}`)).toHaveLength(
       1
@@ -81,19 +80,9 @@ describe("Lunar New Year effects", () => {
     );
   });
 
-  it("follows the Twinkle setting", () => {
-    applyLanterns({ [SEASONAL_SETTINGS.TWINKLE]: false });
-
-    expect(
-      document
-        .querySelector(`.${STRAND_CLASS}`)!
-        .classList.contains(STATIC_CLASS)
-    ).toBe(true);
-  });
-
   it("drifts gold sparkles down the page", () => {
-    applyGoldSparkles();
-    applyGoldSparkles();
+    applyGoldSparkles({});
+    applyGoldSparkles({});
 
     const sparkles = document.getElementById(SPARKLES_ID)!;
     expect(document.querySelectorAll(`#${SPARKLES_ID}`)).toHaveLength(1);

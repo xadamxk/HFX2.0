@@ -1,6 +1,5 @@
 import { activeHoliday } from "../holidays";
-import { SEASONAL_SETTINGS } from "../settings";
-import { DEFS_ID, STATIC_CLASS, STRAND_CLASS } from "../effects/LightStrand";
+import { DEFS_ID, STRAND_CLASS } from "../effects/LightStrand";
 import {
   applyClovers,
   CLOVERS_ID,
@@ -35,7 +34,7 @@ describe("St. Patrick's Day effects", () => {
   });
 
   it("hangs shamrock-shaped lights in greens and gold on posts", () => {
-    applyShamrockLights({});
+    applyShamrockLights();
 
     expect(document.querySelectorAll(`.post > .${STRAND_CLASS}`)).toHaveLength(
       1
@@ -50,19 +49,9 @@ describe("St. Patrick's Day effects", () => {
     expect(SHAMROCK_BULB.path.match(/M/g)!.length).toBe(5);
   });
 
-  it("follows the Twinkle setting", () => {
-    applyShamrockLights({ [SEASONAL_SETTINGS.TWINKLE]: false });
-
-    expect(
-      document
-        .querySelector(`.${STRAND_CLASS}`)!
-        .classList.contains(STATIC_CLASS)
-    ).toBe(true);
-  });
-
   it("drifts green clovers down the page, hidden for reduced motion", () => {
-    applyClovers();
-    applyClovers();
+    applyClovers({});
+    applyClovers({});
 
     const clovers = document.getElementById(CLOVERS_ID)!;
     expect(document.querySelectorAll(`#${CLOVERS_ID}`)).toHaveLength(1);

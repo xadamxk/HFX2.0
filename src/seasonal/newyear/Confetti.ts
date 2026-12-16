@@ -5,6 +5,7 @@ import {
   fallingClasses,
   svg,
 } from "../effects/FallingLayers";
+import { particleAmount } from "../settings";
 
 const NAMES = fallingClasses("hfx-confetti");
 export const CONFETTI_ID = NAMES.container;
@@ -98,14 +99,14 @@ function drawConfetti({ layer, count, random, tile }: DrawContext) {
 }
 
 /**
- * Confetti falling over the whole page. No setting of its own: it's on whenever
- * Seasonal Effects is. Safe to call more than once.
+ * Confetti falling over the whole page. Follows the Drifting Particles
+ * settings. Safe to call more than once.
  */
-export function applyConfetti(): void {
+export function applyConfetti(settings: Record<string, any>): void {
   applyFallingLayers({
     prefix: CONFETTI_ID,
     layers: LAYERS,
-    scale: 1,
+    amount: particleAmount(settings),
     draw: drawConfetti,
   });
 }

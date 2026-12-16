@@ -5,7 +5,7 @@ import {
   fallingClasses,
   svg,
 } from "../effects/FallingLayers";
-import { SEASONAL_SETTINGS, SNOW_DENSITIES } from "../settings";
+import { particleAmount } from "../settings";
 
 const NAMES = fallingClasses("hfx-snow");
 export const SNOW_ID = NAMES.container;
@@ -52,14 +52,8 @@ const LAYERS: SnowLayer[] = [
   },
 ];
 
-// Applied to every density: the layer flake counts above, scaled down by 25%
-const OVERALL_AMOUNT = 0.75;
-
-const DENSITY_SCALE: Record<SNOW_DENSITIES, number> = {
-  [SNOW_DENSITIES.LIGHT]: 0.5 * OVERALL_AMOUNT,
-  [SNOW_DENSITIES.MEDIUM]: 1 * OVERALL_AMOUNT,
-  [SNOW_DENSITIES.HEAVY]: 1.8 * OVERALL_AMOUNT,
-};
+// Snow's own share at every particle amount: the flake counts above, scaled down by 25%
+const SNOW_SCALE = 0.75;
 
 type Settings = Record<string, any>;
 
@@ -99,17 +93,11 @@ function drawFlakes({
 
 /** Snow falling over the whole page. Safe to call more than once. */
 export function applySnow(settings: Settings): void {
-  const density = Object.values(SNOW_DENSITIES).includes(
-    settings[SEASONAL_SETTINGS.CHRISTMAS_SNOW_DENSITY]
-  )
-    ? (settings[SEASONAL_SETTINGS.CHRISTMAS_SNOW_DENSITY] as SNOW_DENSITIES)
-    : SNOW_DENSITIES.MEDIUM;
-
   applyFallingLayers({
     prefix: SNOW_ID,
     layers: LAYERS,
-    scale: DENSITY_SCALE[density],
+    amount: particleAmount(settings),
+    scale: SNOW_SCALE,
     draw: drawFlakes,
-    attributes: { "data-density": density },
   });
 }

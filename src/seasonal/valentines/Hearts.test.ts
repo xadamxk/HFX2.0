@@ -27,7 +27,7 @@ describe("applyHearts", () => {
   });
 
   it("adds three layers of pink and red hearts over the page", () => {
-    applyHearts();
+    applyHearts({});
 
     const container = document.getElementById(HEARTS_ID)!;
     expect(container.getAttribute("aria-hidden")).toBe("true");
@@ -43,7 +43,7 @@ describe("applyHearts", () => {
   });
 
   it("floats up, where snow falls down", () => {
-    applyHearts();
+    applyHearts({});
     applySnow({});
 
     const [heartFrom, heartTo] = fallKeyframes(HEARTS_STYLE_ID, HEARTS_ID);
@@ -56,8 +56,8 @@ describe("applyHearts", () => {
   });
 
   it("is idempotent, and hidden for reduced motion", () => {
-    applyHearts();
-    applyHearts();
+    applyHearts({});
+    applyHearts({});
 
     expect(document.querySelectorAll(`#${HEARTS_ID}`)).toHaveLength(1);
     expect(document.getElementById(HEARTS_STYLE_ID)!.textContent).toMatch(
@@ -66,7 +66,7 @@ describe("applyHearts", () => {
   });
 
   it("keeps every heart inside its tile at any tilt", () => {
-    applyHearts();
+    applyHearts({});
 
     document.querySelectorAll(`#${HEARTS_ID} pattern`).forEach((pattern) => {
       const tile = Number(pattern.getAttribute("width"));

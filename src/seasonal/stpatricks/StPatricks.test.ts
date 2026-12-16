@@ -46,7 +46,7 @@ describe("St. Patrick's Day effects", () => {
     );
     expect(shamrocks.length).toBeGreaterThan(0);
     // Three leaves plus the centre and stem
-    expect(SHAMROCK_BULB.path.match(/M/g)!.length).toBe(5);
+    expect(SHAMROCK_BULB.path!.match(/M/g)!.length).toBe(5);
   });
 
   it("drifts green clovers down the page, hidden for reduced motion", () => {

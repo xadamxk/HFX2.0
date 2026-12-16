@@ -24,7 +24,7 @@ class SeasonalEffects extends Feature {
       name: SEASONAL_FEATURE_NAME,
       enabled: true,
       description:
-        "Adds festive effects around holidays: Christmas (Dec 18–26), New Year (Dec 31–Jan 1), Lunar New Year (around its date each year), Valentine's Day (Feb 12–14), St. Patrick's Day (Mar 16–17) and Halloween (Oct 24–31).",
+        "Adds festive effects around holidays: Christmas (Dec 18–26), New Year (Dec 31–Jan 1), Lunar New Year (around its date each year), Valentine's Day (Feb 12–14), St. Patrick's Day (Mar 16–17), Good Will Monday (first Monday of June) and Halloween (Oct 24–31).",
       configurables: [
         new Dropdown({
           id: SEASONAL_SETTINGS.HOLIDAY,

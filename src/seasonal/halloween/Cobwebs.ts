@@ -23,7 +23,9 @@ const RINGS = [8, 15, 22, 28];
 const SAG = 0.8;
 
 const STYLES = `
-  td.thead.${COBWEB_HOST_CLASS} { position: relative; isolation: isolate; }
+  /* :where() keeps this at zero specificity, so other features that position the
+     bar win, e.g. Sticky Post Title pinning it with position: fixed */
+  :where(td.thead.${COBWEB_HOST_CLASS}) { position: relative; isolation: isolate; }
   .${COBWEB_CLASS} {
     position: absolute; top: 0; width: ${SIZE}px; height: ${SIZE}px;
     pointer-events: none; z-index: -1; opacity: 0.5;

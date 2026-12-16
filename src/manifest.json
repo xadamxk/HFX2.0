@@ -62,7 +62,8 @@
                 "assets/mosaics/mosaic_pink.png",
                 "assets/mosaics/mosaic_pink_dark.png",
                 "assets/mosaics/mosaic_x_blue.png",
-                "assets/mosaics/mosaic_yellow.png"
+                "assets/mosaics/mosaic_yellow.png",
+                "assets/seasonal/omni.png"
             ],
             "matches": [
                 "https://hackforums.net/*"

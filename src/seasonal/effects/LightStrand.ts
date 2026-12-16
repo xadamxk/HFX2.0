@@ -33,13 +33,24 @@ export const TWINKLE_PATTERN_ID = "hfx-lights-twinkle";
 
 /** A bulb hanging from its socket, in coordinates where the socket's bottom is at y≈5. */
 export interface BulbShape {
-  path: string;
+  /** The glass, filled with the bulb's colour. Not needed when the bulb is an image. */
+  path?: string;
+  /** A picture hanging in place of glass, e.g. a face; the glow still twinkles behind it. */
+  image?: BulbImage;
   /** Glow behind the lit bulb. */
   glow: { cy: number; r: number };
   /** Shine on the glass. */
-  highlight: { cx: number; cy: number; rx: number; ry: number };
+  highlight?: { cx: number; cy: number; rx: number; ry: number };
   /** Fixed parts drawn over the glass whether lit or not, e.g. a lantern's caps and tassel. */
   details?: BulbDetail[];
+}
+
+export interface BulbImage {
+  href: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export interface BulbDetail {
@@ -63,6 +74,15 @@ export function ellipsePath(
   ry: number
 ): string {
   return `M${cx - rx} ${cy} a${rx} ${ry} 0 1 0 ${rx * 2} 0 a${rx} ${ry} 0 1 0 ${-rx * 2} 0 Z`;
+}
+
+/** The bulb itself: its glass filled with `fill`, or its image. */
+function bodyElements(bulb: BulbShape, fill: string): SVGElement[] {
+  if (bulb.image) {
+    const { href, x, y, width, height } = bulb.image;
+    return [svg("image", { href, x, y, width, height })];
+  }
+  return bulb.path ? [svg("path", { d: bulb.path, fill })] : [];
 }
 
 function detailElements(bulb: BulbShape): SVGPathElement[] {
@@ -131,7 +151,9 @@ const STYLES = `
    * stay readable over the bulbs. isolation puts the strand above the bar's
    * background but below its text.
    */
-  td.thead.${HEADER_CLASS} { position: relative; isolation: isolate; }
+  /* :where() keeps this at zero specificity, so other features that position the
+     bar win, e.g. Sticky Post Title pinning it with position: fixed */
+  :where(td.thead.${HEADER_CLASS}) { position: relative; isolation: isolate; }
   .${HEADER_CLASS} > .${STRAND_CLASS} { top: -2px; z-index: -1; opacity: 0.6; }
   td.thead.${HEADER_CLASS}, td.thead.${HEADER_CLASS} * {
     text-shadow: 0 0 2px rgba(0, 0, 0, 0.95), 0 0 6px rgba(0, 0, 0, 0.85);
@@ -171,8 +193,7 @@ const STYLES = `
 /**
  * Hang a strand of lights along the top of each thread post. Pages without posts
  * (forum thread lists, the index) get one behind each title bar's text instead;
- * thread pages don't, as the posts already have lights and it broke the
- * thread's title bar.
+ * thread pages don't, as the posts already have lights.
  * Safe to call more than once: places that already have a strand are skipped.
  */
 export function applyLightStrand(options: LightStrandOptions): void {
@@ -319,7 +340,7 @@ function injectDefs(options: LightStrandOptions): void {
         rx: 1.2,
         fill: options.socketColor,
       }),
-      svg("path", { d: bulb.path, fill: `url(#hfx-lights-dim-${slot})` }),
+      ...bodyElements(bulb, `url(#hfx-lights-dim-${slot})`),
       ...detailElements(bulb)
     );
     baseTile.appendChild(group);
@@ -340,14 +361,18 @@ function injectDefs(options: LightStrandOptions): void {
           r: bulb.glow.r,
           fill: `url(#hfx-lights-glow-${slot})`,
         }),
-        svg("path", { d: bulb.path, fill: `url(#hfx-lights-lit-${slot})` }),
-        // Details again, so the lit glass doesn't cover them
+        // The body again, lit, over the glow; then details so it doesn't cover them
+        ...bodyElements(bulb, `url(#hfx-lights-lit-${slot})`),
         ...detailElements(bulb),
-        svg("ellipse", {
-          ...bulb.highlight,
-          fill: "#fff",
-          "fill-opacity": 0.55,
-        })
+        ...(bulb.highlight
+          ? [
+              svg("ellipse", {
+                ...bulb.highlight,
+                fill: "#fff",
+                "fill-opacity": 0.55,
+              }),
+            ]
+          : [])
       );
       tile.appendChild(group);
     });

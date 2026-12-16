@@ -9,6 +9,8 @@ import { lunarNewYearWindow } from "./lunarnewyear/dates";
 import { isOn, SEASONAL_SETTINGS } from "./settings";
 import { applyClovers } from "./stpatricks/Clovers";
 import { applyShamrockLights } from "./stpatricks/ShamrockLights";
+import { goodWillMondayWindow } from "./goodwillmonday/dates";
+import { applyOmniLights } from "./goodwillmonday/OmniLights";
 import { applyBatsAndGhosts } from "./halloween/BatsAndGhosts";
 import { applyCobwebs } from "./halloween/Cobwebs";
 import { applyPumpkinLights } from "./halloween/PumpkinLights";
@@ -80,6 +82,13 @@ export const HOLIDAYS: Holiday[] = [
     window: annualWindow({ month: 3, day: 16 }, { month: 3, day: 17 }),
     lights: applyShamrockLights,
     particles: applyClovers,
+  },
+  {
+    id: "goodWillMonday",
+    name: "Good Will Monday",
+    // HF's own holiday: the first Monday of June
+    window: goodWillMondayWindow,
+    lights: applyOmniLights,
   },
   {
     id: "halloween",

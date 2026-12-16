@@ -141,11 +141,13 @@ describe("applyChristmasLights", () => {
       const css = document.getElementById(STYLE_ID)!.textContent!;
       const rule = (selector: string) =>
         css.match(
-          new RegExp(`${selector.replace(/[.*>]/g, "\\$&")} \\{([^}]*)\\}`)
+          new RegExp(`${selector.replace(/[.*>()]/g, "\\$&")} \\{([^}]*)\\}`)
         )?.[1] ?? "";
 
       // Behind the text but above the bar's background
-      expect(rule(`td.thead.${HEADER_CLASS}`)).toContain("isolation: isolate");
+      expect(rule(`:where(td.thead.${HEADER_CLASS})`)).toContain(
+        "isolation: isolate"
+      );
       const strand = rule(`.${HEADER_CLASS} > .${STRAND_CLASS}`);
       expect(strand).toContain("z-index: -1");
       expect(strand).toContain("opacity: 0.6");
@@ -164,11 +166,12 @@ describe("applyChristmasLights", () => {
       expect(document.querySelectorAll(`.${STRAND_CLASS}`)).toHaveLength(1);
     });
 
-    it("leaves the title bar alone on thread pages, where the posts have lights", () => {
+    it("leaves title bars alone on thread pages, where the posts have lights", () => {
       document.body.innerHTML = `
         <div id="content">
-          <table class="tborder"><tr><td class="thead">API Test Thread</td></tr></table>
+          <table class="tborder"><tr><td class="thead"><h1>API Test Thread</h1></td></tr></table>
           <div class="post" id="post_1"><div class="post_wrapper">One</div></div>
+          <table class="tborder"><tr><td class="thead">Possibly Related Threads</td></tr></table>
         </div>`;
 
       applyChristmasLights();
@@ -177,9 +180,11 @@ describe("applyChristmasLights", () => {
         document.querySelectorAll(`.post > .${STRAND_CLASS}`)
       ).toHaveLength(1);
       expect(document.querySelector(`td.thead .${STRAND_CLASS}`)).toBeNull();
-      expect(
-        document.querySelector("td.thead")!.classList.contains(HEADER_CLASS)
-      ).toBe(false);
+      document
+        .querySelectorAll("td.thead")
+        .forEach((header) =>
+          expect(header.classList.contains(HEADER_CLASS)).toBe(false)
+        );
     });
   });
 

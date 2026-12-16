@@ -59,7 +59,9 @@ const MAX_HEIGHT: Record<PARTICLE_AMOUNTS, number> = {
 };
 
 const STYLES = `
-  .${PILE_HOST_CLASS} { position: relative; }
+  /* :where() keeps this at zero specificity, so other features that position the
+     bar win, e.g. Sticky Post Title pinning it with position: fixed */
+  :where(.${PILE_HOST_CLASS}) { position: relative; }
   .${PILE_CLASS} {
     position: absolute; left: 0; right: 0; bottom: 100%;
     pointer-events: none; z-index: 3;

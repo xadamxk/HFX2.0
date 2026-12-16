@@ -24,7 +24,7 @@ class SeasonalEffects extends Feature {
       name: SEASONAL_FEATURE_NAME,
       enabled: true,
       description:
-        "Adds festive effects around holidays: Christmas lights and snow from Dec 18 to Dec 26, and New Year confetti on Dec 31 and Jan 1.",
+        "Adds festive effects around holidays: Christmas lights and snow (Dec 18–26), New Year confetti (Dec 31–Jan 1), and Valentine's heart lights and floating hearts (Feb 12–14).",
       configurables: [
         new Dropdown({
           id: SEASONAL_SETTINGS.HOLIDAY,
@@ -54,7 +54,7 @@ class SeasonalEffects extends Feature {
           id: SEASONAL_SETTINGS.TWINKLE,
           label: "Twinkle",
           description:
-            "Animates the lights. Always off when your system asks for reduced motion.",
+            "Animates the Christmas and Valentine's lights. Always off when your system asks for reduced motion.",
           default: true,
         }),
         new Dropdown({

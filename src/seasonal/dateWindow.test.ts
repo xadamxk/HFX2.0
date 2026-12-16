@@ -64,7 +64,11 @@ describe("activeHoliday", () => {
     [at(2026, 12, 31), "newYear"],
     [at(2027, 1, 1, 23, 59), "newYear"],
     [at(2027, 1, 2), undefined],
-  ])("at %s the holiday is %s, across the year change", (now, id) => {
+    [at(2027, 2, 11, 23, 59), undefined],
+    [at(2027, 2, 12), "valentines"],
+    [at(2027, 2, 14, 23, 59), "valentines"],
+    [at(2027, 2, 15), undefined],
+  ])("at %s the holiday is %s", (now, id) => {
     expect(activeHoliday(now)?.id).toBe(id);
   });
 

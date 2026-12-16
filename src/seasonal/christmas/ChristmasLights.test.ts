@@ -99,8 +99,8 @@ describe("applyChristmasLights", () => {
     applyChristmasLights(defaults);
 
     const [first, second] = Array.from(strandsIn(".post")) as HTMLElement[];
-    expect(first.style.getPropertyValue("--hfx-xmas-offset")).not.toBe(
-      second.style.getPropertyValue("--hfx-xmas-offset")
+    expect(first.style.getPropertyValue("--hfx-lights-offset")).not.toBe(
+      second.style.getPropertyValue("--hfx-lights-offset")
     );
   });
 

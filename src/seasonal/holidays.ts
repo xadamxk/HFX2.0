@@ -3,9 +3,11 @@ import { applySnow } from "./christmas/Snow";
 import { applySnowPiles } from "./christmas/SnowPiles";
 import { annualWindow, isInWindow, WindowForYear } from "./dateWindow";
 import { applyConfetti } from "./newyear/Confetti";
+import { applyHeartLights } from "./valentines/HeartLights";
+import { applyHearts } from "./valentines/Hearts";
 
 export interface Holiday {
-  /** Stable id, saved as the dev preview setting's value. */
+  /** Stable id, saved as the Holiday setting's value when picked. */
   id: string;
   name: string;
   window: WindowForYear;
@@ -36,6 +38,16 @@ export const HOLIDAYS: Holiday[] = [
     // New Year's Eve and New Year's Day
     window: annualWindow({ month: 12, day: 31 }, { month: 1, day: 1 }),
     apply: () => applyConfetti(),
+  },
+  {
+    id: "valentines",
+    name: "Valentine's Day",
+    // The two days before, and Valentine's Day itself
+    window: annualWindow({ month: 2, day: 12 }, { month: 2, day: 14 }),
+    apply: (settings) => {
+      applyHeartLights(settings);
+      applyHearts();
+    },
   },
 ];
 

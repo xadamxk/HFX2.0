@@ -48,6 +48,8 @@ export interface FallingOptions {
   draw: (context: DrawContext) => void;
   /** Extra attributes for the container, e.g. data-density. */
   attributes?: Record<string, string>;
+  /** Which way the pieces drift: down like snow (default) or up like floating hearts. */
+  direction?: "down" | "up";
 }
 
 /** Class names for a prefix, so effects and tests agree on them. */
@@ -60,8 +62,13 @@ export function fallingClasses(prefix: string) {
   };
 }
 
-function styles(prefix: string): string {
+function styles(prefix: string, direction: "down" | "up"): string {
   const names = fallingClasses(prefix);
+  // Sliding one tile and looping looks the same either way; only the order differs
+  const [from, to] =
+    direction === "up"
+      ? [`var(--${prefix}-tile)`, "0"]
+      : ["0", `var(--${prefix}-tile)`];
   return `
   #${names.container} {
     position: fixed; inset: 0; overflow: hidden;
@@ -81,8 +88,8 @@ function styles(prefix: string): string {
     will-change: transform;
   }
   @keyframes ${prefix}-fall {
-    from { transform: translateY(0); }
-    to { transform: translateY(var(--${prefix}-tile)); }
+    from { transform: translateY(${from}); }
+    to { transform: translateY(${to}); }
   }
   @keyframes ${prefix}-sway {
     from { transform: translateX(-${SWAY_DISTANCE}px); }
@@ -125,7 +132,7 @@ export function applyFallingLayers(options: FallingOptions): void {
   if (!document.getElementById(names.style)) {
     const style = document.createElement("style");
     style.id = names.style;
-    style.textContent = styles(options.prefix);
+    style.textContent = styles(options.prefix, options.direction ?? "down");
     document.head.appendChild(style);
   }
 

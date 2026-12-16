@@ -4,6 +4,9 @@ import { AUTO_HOLIDAY, SEASONAL_SETTINGS } from "../../seasonal/settings";
 import { HOLIDAYS } from "../../seasonal/holidays";
 import { Dropdown } from "../../configuration/configurables/Dropdown";
 import { CONFETTI_ID } from "../../seasonal/newyear/Confetti";
+import { HEARTS_ID } from "../../seasonal/valentines/Hearts";
+import { HEART_PALETTE } from "../../seasonal/valentines/HeartLights";
+import { DEFS_ID } from "../../seasonal/effects/LightStrand";
 import {
   STATIC_CLASS,
   STRAND_CLASS,
@@ -134,6 +137,43 @@ describe("SeasonalEffects", () => {
 
       expect(SeasonalEffects.start(settings())).toBe(true);
       expect(document.getElementById(CONFETTI_ID)).not.toBeNull();
+    });
+  });
+
+  describe("Valentine's Day", () => {
+    beforeEach(() => {
+      jest.useFakeTimers().setSystemTime(new Date(2027, 1, 13, 20));
+    });
+
+    it("hangs heart lights on posts and floats hearts, with no Christmas or New Year effects", () => {
+      SeasonalEffects.run(settings());
+
+      expect(strandCount()).toBe(1);
+      expect(
+        document.getElementById(DEFS_ID)!.getAttribute("data-palette")
+      ).toBe(HEART_PALETTE);
+      expect(document.getElementById(HEARTS_ID)).not.toBeNull();
+      expect(hasSnow()).toBe(false);
+      expect(document.getElementById(CONFETTI_ID)).toBeNull();
+    });
+
+    it("floats hearts on pages without posts", () => {
+      document.body.innerHTML = `<div id="content"></div>`;
+
+      SeasonalEffects.run(settings());
+
+      expect(document.getElementById(HEARTS_ID)).not.toBeNull();
+      expect(strandCount()).toBe(0);
+    });
+
+    it("can be picked in the Holiday setting to show any time", () => {
+      jest.setSystemTime(new Date(2026, 6, 4));
+
+      SeasonalEffects.run(
+        settings({ [SEASONAL_SETTINGS.HOLIDAY]: "valentines" })
+      );
+
+      expect(document.getElementById(HEARTS_ID)).not.toBeNull();
     });
   });
 

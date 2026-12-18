@@ -29,6 +29,7 @@ const RELEASED_IDS: { [feature: string]: string } = {
   PostsOnThread: "PostsOnThread",
   QuickUnsubscribe: "QuickUnsubscribe",
   SearchYourThreads: "SearchYourThreads",
+  SeasonalEffects: "SeasonalEffects",
   ShowPostNumbers: "ShowPostNumbers",
   ShowRecipientCount: "ShowRecipientCount",
   SmartQuote: "SmartQuote",

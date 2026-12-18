@@ -22,6 +22,7 @@ import PostAuthorIndicators from "./features/threads/PostAuthorIndicators";
 import PostsOnThread from "./features/threads/PostsOnThread";
 import QuickUnsubscribe from "./features/threads/QuickUnsubscribe";
 import SearchYourThreads from "./features/forumdisplay/SearchYourThreads";
+import SeasonalEffects from "./features/global/SeasonalEffects";
 import ShowPostNumbers from "./features/threads/ShowPostNumbers";
 import ShowRecipientCount from "./features/awards/ShowRecipientCount";
 import SmartQuote from "./features/threads/SmartQuote";
@@ -58,6 +59,7 @@ export default {
   PostsOnThread: PostsOnThread,
   QuickUnsubscribe: QuickUnsubscribe,
   SearchYourThreads: SearchYourThreads,
+  SeasonalEffects: SeasonalEffects,
   ShowPostNumbers: ShowPostNumbers,
   ShowRecipientCount: ShowRecipientCount,
   SmartQuote: SmartQuote,
